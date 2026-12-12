@@ -1,5 +1,7 @@
-// A Flight bundles an environment, a pilot (human or agent) and optional live faults.
+// A Flight bundles an environment, a pilot (human or agent), optional live faults and an
+// optional sensor filter. Observation path: true state -> faults -> filter -> pilot.
 
+import { EMAFilter } from "../agent/filter.js";
 import { LunarLander } from "../env/lunarLander.js";
 
 export class Flight {
@@ -8,12 +10,14 @@ export class Flight {
    * @param {() => number} [opts.human] Returns the human's action (for human pilots).
    * @param {object} [opts.agent] Agent with reset() and act(obs) -> {action, q}.
    * @param {object} [opts.faults] FaultController (optional).
+   * @param {number|null} [opts.filterAlpha] EMA sensor filter alpha, or null for none.
    */
-  constructor({ human = null, agent = null, faults = null } = {}) {
+  constructor({ human = null, agent = null, faults = null, filterAlpha = null } = {}) {
     this.env = new LunarLander();
     this.human = human;
     this.agent = agent;
     this.faults = faults;
+    this.filter = filterAlpha === null ? null : new EMAFilter(filterAlpha);
     this.reset(1);
   }
 
@@ -21,12 +25,27 @@ export class Flight {
     this.agent = agent;
   }
 
+  /** Switch the sensor filter on (alpha) or off (null); takes effect at the next reset. */
+  setFilter(alpha) {
+    this.filter = alpha === null ? null : new EMAFilter(alpha);
+  }
+
+  /** What the pilot perceives: faulty sensors, then (optionally) the filter. */
+  perceive(obs, first) {
+    let out = this.faults ? (first ? this.faults.reset(obs) : this.faults.observe(obs)) : obs;
+    if (this.filter) {
+      if (first) this.filter.reset();
+      out = this.filter.apply(out);
+    }
+    return out;
+  }
+
   reset(seed) {
     this.seed = seed;
     const { obs } = this.env.reset(seed);
     this.trueObs = obs;
     this.agent?.reset();
-    this.obs = this.faults ? this.faults.reset(obs) : obs;
+    this.obs = this.perceive(obs, true);
     this.done = false;
     this.result = null;
     this.q = null;
@@ -52,7 +71,7 @@ export class Flight {
     this.lastAction = action;
     this.lastExecuted = executed;
     this.trueObs = r.obs;
-    this.obs = this.faults ? this.faults.observe(r.obs) : r.obs;
+    this.obs = this.perceive(r.obs, false);
     if (r.terminated || r.truncated) {
       this.done = true;
       this.result = r.info.episode;

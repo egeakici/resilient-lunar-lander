@@ -6,12 +6,23 @@ export async function initResults(root) {
   const data = await fetchJSON("assets/results.json", null);
   const grid = root.querySelector("[data-figures]");
   const findings = root.querySelector("[data-findings]");
+  const notes = root.querySelector("[data-notes]");
   const placeholder = root.querySelector("[data-placeholder]");
   if (!data || (!data.figures.length && !data.findings.length)) {
     placeholder.hidden = false;
     return;
   }
   placeholder.hidden = true;
+  root.querySelectorAll("[data-results-only]").forEach((el) => (el.hidden = false));
+  if (notes) {
+    notes.innerHTML = "";
+    for (const text of data.notes ?? []) {
+      const p = document.createElement("p");
+      p.className = "card note";
+      p.textContent = text;
+      notes.appendChild(p);
+    }
+  }
   findings.innerHTML = "";
   for (const text of data.findings) {
     const li = document.createElement("li");

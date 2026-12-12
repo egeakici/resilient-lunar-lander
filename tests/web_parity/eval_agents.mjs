@@ -1,10 +1,13 @@
 // Evaluate agents for N episodes in the JavaScript environment (Node).
 //
 // Usage: node tests/web_parity/eval_agents.mjs [--episodes 100] [--docs docs] [--agents heuristic,baseline]
+//                                             [--filter [alpha]]
 //
 // Agents: "heuristic" and every model listed in <docs>/models/index.json. Episode seeds
 // 0..N-1 drive the JS SeededRandom (mulberry32), so the scenarios differ from the Python
-// evaluation; compare the rates statistically. Prints a table and a JSON line.
+// evaluation; compare the rates statistically. Memory models (observation + action history)
+// work as on the website. --filter puts the EMA sensor filter (default alpha) in front of every
+// agent. Prints a table and a JSON line.
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, importDocs } from "./load_env.mjs";
@@ -21,6 +24,11 @@ const SEED_BASE = Number(opt("--seed-base", 0));
 const { LunarLander } = await importDocs("env/lunarLander.js");
 const { HeuristicAgent } = await importDocs("agent/heuristic.js");
 const { QAgent, QNetwork } = await importDocs("agent/qnet.js");
+const { EMAFilter, DEFAULT_FILTER_ALPHA } = await importDocs("agent/filter.js");
+
+const filterAt = args.indexOf("--filter");
+const FILTER_ALPHA =
+  filterAt < 0 ? null : Number.isFinite(Number(args[filterAt + 1])) ? Number(args[filterAt + 1]) : DEFAULT_FILTER_ALPHA;
 
 const agents = [new HeuristicAgent()];
 const indexFile = path.join(DOCS, "models", "index.json");
@@ -36,13 +44,16 @@ const selected = only ? agents.filter((a) => only.split(",").includes(a.name)) :
 const results = [];
 for (const agent of selected) {
   const env = new LunarLander();
+  const filter = FILTER_ALPHA === null ? null : new EMAFilter(FILTER_ALPHA);
+  const perceive = (o) => (filter ? filter.apply(o) : o);
   let ret = 0, success = 0, landed = 0, crashed = 0;
   const t0 = Date.now();
   for (let e = 0; e < EPISODES; e++) {
     agent.reset();
+    filter?.reset();
     let { obs } = env.reset(SEED_BASE + e);
     for (;;) {
-      const r = env.step(agent.act(obs).action);
+      const r = env.step(agent.act(perceive(obs)).action);
       obs = r.obs;
       if (r.terminated || r.truncated) {
         const ep = r.info.episode;
@@ -52,7 +63,7 @@ for (const agent of selected) {
     }
   }
   results.push({
-    agent: agent.name, episodes: EPISODES, mean_return: ret / EPISODES,
+    agent: agent.name + (filter ? "+filter" : ""), episodes: EPISODES, mean_return: ret / EPISODES,
     success_rate: success / EPISODES, landed_rate: landed / EPISODES,
     crashed_rate: crashed / EPISODES, seconds: (Date.now() - t0) / 1000,
   });

@@ -80,3 +80,26 @@ def test_js_modules_load_and_faults_work() -> None:
         "delayed": True,
         "same": True,
     }
+
+
+def test_js_memory_agent_and_filter_match_python(tmp_path: Path) -> None:
+    """Memory input (8 obs + 8 one-hot actions) behind the EMA filter: same inputs, Q, actions."""
+    trace = tmp_path / "trace.json"
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tests/web_parity/export_memory_trace.py"),
+            "--out",
+            str(trace),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    result = _node("tests/web_parity/memory_parity.mjs", str(trace))
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = json.loads(next(ln for ln in result.stdout.splitlines() if ln.startswith("JSON:"))[5:])
+    assert report["steps"] >= 50 and report["inputLength"]
+    assert report["maxInputDiff"] < 1e-5  # float32 (Python) vs float64 (JS) filter state
+    assert report["maxQDiff"] < 1e-3  # exported weights are rounded to 6 significant digits
+    assert report["actionMismatches"] == 0
+    assert report["jsDefaultAlpha"] == report["pyDefaultAlpha"]

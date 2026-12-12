@@ -2,6 +2,14 @@
 //
 // Architectures: "mlp" (Linear+ReLU ... Linear) and "dueling"
 // (trunk -> value stream V(s) and advantage stream A(s,a); Q = V + A - mean(A)).
+//
+// Input formats (built by QAgent, identical to the Python wrappers):
+//   obs_stack = 1                     the current observation (8 values)
+//   obs_stack = k                     the last k observations, oldest first (8k values)
+//   obs_stack = k, action_history     the last k observations, then one-hot encodings of the
+//                                     last k actions the agent commanded, oldest first:
+//                                     [o(t-k+1) .. o(t), a(t-k) .. a(t-1)] (12k values);
+//                                     before the first step the actions are all zeros.
 
 function prepareLayers(layers) {
   return layers.map(({ W, b }) => ({
@@ -33,6 +41,7 @@ export class QNetwork {
     this.arch = model.arch;
     this.obsDim = model.obs_dim;
     this.obsStack = model.obs_stack ?? 1;
+    this.actionHistory = Boolean(model.action_history);
     this.nActions = model.n_actions;
     this.layers = prepareLayers(model.layers ?? []);
     if (this.arch === "dueling") {
@@ -53,33 +62,49 @@ export class QNetwork {
   }
 }
 
-/** Greedy agent around a QNetwork; keeps the observation history for stacked inputs. */
+/** Greedy agent around a QNetwork; keeps the observation (and action) history it needs. */
 export class QAgent {
   constructor(network, { name = "dqn", label = "DQN" } = {}) {
     this.net = network;
     this.name = name;
     this.label = label;
     this.obsStack = network.obsStack;
-    this.history = [];
+    this.actionHistory = network.actionHistory;
+    this.reset();
   }
 
   reset() {
     this.history = [];
+    this.actions = [];
+    for (let i = 0; i < this.obsStack; i++) this.actions.push(new Array(this.net.nActions).fill(0));
+    this.lastInput = null;
+  }
+
+  /** The network input for observation `obs` (updates the observation history). */
+  buildInput(obs) {
+    if (this.obsStack <= 1 && !this.actionHistory) return obs;
+    if (this.history.length === 0) {
+      for (let i = 0; i < this.obsStack; i++) this.history.push(obs.slice());
+    } else {
+      this.history.push(obs.slice());
+      if (this.history.length > this.obsStack) this.history.shift();
+    }
+    const input = this.history.flat();
+    return this.actionHistory ? input.concat(this.actions.flat()) : input;
   }
 
   act(obs) {
-    if (this.obsStack > 1) {
-      if (this.history.length === 0) {
-        for (let i = 0; i < this.obsStack; i++) this.history.push(obs.slice());
-      } else {
-        this.history.push(obs.slice());
-        if (this.history.length > this.obsStack) this.history.shift();
-      }
-    }
-    const input = this.obsStack > 1 ? this.history.flat() : obs;
+    const input = this.buildInput(obs);
+    this.lastInput = input;
     const q = this.net.forward(input);
     let action = 0;
     for (let i = 1; i < q.length; i++) if (q[i] > q[action]) action = i;
+    if (this.actionHistory) {
+      const onehot = new Array(this.net.nActions).fill(0);
+      onehot[action] = 1;
+      this.actions.push(onehot);
+      this.actions.shift();
+    }
     return { action, q: Array.from(q) };
   }
 }

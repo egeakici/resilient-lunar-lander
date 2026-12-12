@@ -1,5 +1,6 @@
 // "Fault Lab": break the AI's engines and sensors live, mid-flight.
 
+import { DEFAULT_FILTER_ALPHA } from "../agent/filter.js";
 import { FaultController, MAX_DELAY, MAX_SIGMA, MAX_SPUTTER } from "../env/faults.js";
 import { randomSeed } from "../env/rng.js";
 import { Renderer } from "../render/renderer.js";
@@ -20,7 +21,12 @@ export function initFaultLab(root, { agents }) {
 
   const faults = new FaultController(2024);
   const flight = new Flight({ agent: agents[0], faults });
-  const stats = Object.fromEntries(agents.map((a) => [a.name, { attempts: 0, landed: 0, crashed: 0, timeout: 0 }]));
+  // Session stats per agent, and separately per agent + sensor filter.
+  const stats = {};
+  const statsFor = (key) => (stats[key] ??= { attempts: 0, landed: 0, crashed: 0, timeout: 0 });
+  agents.forEach((a) => statsFor(a.name));
+  let filterOn = false;
+  const statsKey = () => (filterOn ? `${flight.agent.name}+filter` : flight.agent.name);
   let hold = 0;
   let message = null;
   let seed = randomSeed();
@@ -37,11 +43,10 @@ export function initFaultLab(root, { agents }) {
   }
 
   function renderStats() {
+    const row = (label, s) =>
+      `<tr><th scope="row">${label}</th><td>${s.attempts}</td><td>${s.landed}</td><td>${s.crashed}</td><td>${s.timeout}</td></tr>`;
     statsBody.innerHTML = agents
-      .map((a) => {
-        const s = stats[a.name];
-        return `<tr><th scope="row">${a.label}</th><td>${s.attempts}</td><td>${s.landed}</td><td>${s.crashed}</td><td>${s.timeout}</td></tr>`;
-      })
+      .map((a) => row(a.label, stats[a.name]) + (stats[`${a.name}+filter`] ? row(`${a.label} + filter`, stats[`${a.name}+filter`]) : ""))
       .join("");
   }
 
@@ -53,7 +58,9 @@ export function initFaultLab(root, { agents }) {
     if (s.sputter) parts.push(`main engine misfires ${(s.sputter * MAX_SPUTTER * 100).toFixed(0)}% of the time`);
     if (s.noise) parts.push(`sensor noise σ = ${(s.noise * MAX_SIGMA).toFixed(2)}`);
     if (s.delay) parts.push(`sensors ${Math.round(s.delay * MAX_DELAY)} steps late`);
-    faultStatus.textContent = parts.length ? `Active faults: ${parts.join(", ")}.` : "No faults: all systems nominal.";
+    const filterText = filterOn ? ` Sensor filter on (EMA, α = ${DEFAULT_FILTER_ALPHA}).` : "";
+    faultStatus.textContent =
+      (parts.length ? `Active faults: ${parts.join(", ")}.` : "No faults: all systems nominal.") + filterText;
   }
 
   root.querySelectorAll("[data-fault-toggle]").forEach((btn) => {
@@ -61,9 +68,16 @@ export function initFaultLab(root, { agents }) {
       const key = btn.dataset.faultToggle;
       const on = btn.getAttribute("aria-pressed") !== "true";
       btn.setAttribute("aria-pressed", String(on));
-      faults.set({ [key]: on ? 1 : 0 });
+      faults.set({ [key]: on ? Number(btn.dataset.value ?? 1) : 0 });
       describeFaults();
     });
+  });
+  const filterBtn = root.querySelector("[data-filter-toggle]");
+  filterBtn.addEventListener("click", () => {
+    filterOn = filterBtn.getAttribute("aria-pressed") !== "true";
+    filterBtn.setAttribute("aria-pressed", String(filterOn));
+    flight.setFilter(filterOn ? DEFAULT_FILTER_ALPHA : null); // acts immediately, mid-flight
+    describeFaults();
   });
   root.querySelectorAll("input[data-fault-slider]").forEach((input) => {
     const out = root.querySelector(`output[for=${input.id}]`);
@@ -99,7 +113,7 @@ export function initFaultLab(root, { agents }) {
       }
       const ep = flight.step();
       if (ep) {
-        const s = stats[flight.agent.name];
+        const s = statsFor(statsKey());
         s.attempts++;
         if (ep.landed) s.landed++;
         else if (ep.crashed) s.crashed++;

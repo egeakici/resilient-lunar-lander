@@ -13,7 +13,8 @@ export class ReplayPlayer {
     this.data = data;
     this.col = Object.fromEntries(data.columns.map((c, i) => [c, i]));
     this.stepsPerFrame = data.frame_step ?? 2; // physics steps per stored frame
-    this.load(0);
+    // Start with the representative episode (the one shown in the README GIF).
+    this.load(data.representative ?? 0);
   }
 
   get episodeCount() {
