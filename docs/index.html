@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Houston, We Have a Problem – Fault-Tolerant Lunar Landing with DQN</title>
+  <meta name="description" content="A DQN agent, written from scratch, learns to land on the Moon – then we break its engines and sensors. Play, watch the AI, race it, and sabotage it live.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="vendor/planck.min.js" defer></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#play">Skip to the game</a>
+
+  <nav class="nav" aria-label="Sections">
+    <a class="brand" href="#hero"><span aria-hidden="true">🚀</span> Houston</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links">
+      <li><a href="#play">Play</a></li>
+      <li><a href="#watch">Watch the AI</a></li>
+      <li><a href="#versus">Human vs AI</a></li>
+      <li><a href="#faultlab">Fault Lab</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="https://github.com/egeakici/resilient-lunar-lander" rel="noopener">GitHub</a></li>
+    </ul>
+  </nav>
+
+  <div class="banner error" data-global-error hidden role="alert">
+    The physics engine (planck.js) could not be loaded. Please reload the page.
+  </div>
+
+  <header id="hero" class="hero">
+    <canvas class="hero-canvas" aria-hidden="true"></canvas>
+    <div class="hero-content">
+      <p class="eyebrow">Reinforcement learning · Deep Q-Networks · Fault tolerance</p>
+      <h1>Houston, We Have a Problem</h1>
+      <p class="pitch">A neural network learns to land on the Moon. Then we break its engines and blind its sensors. Can it still land?</p>
+      <div class="hero-buttons">
+        <a class="button primary" href="#play">Play</a>
+        <a class="button" href="#watch">Watch the AI</a>
+        <a class="button ghost" href="https://github.com/egeakici/resilient-lunar-lander" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="banner info" data-no-models hidden>
+      <strong>No trained models exported yet.</strong> The AI sections use the hand-written heuristic
+      controller until <code>scripts/export_web.py</code> has been run after training.
+    </div>
+
+    <!-- PLAY -->
+    <section id="play" class="section">
+      <div class="section-head">
+        <h2>Play</h2>
+        <p>Land between the flags, gently and upright. Every engine burst costs points, and so does crashing.</p>
+      </div>
+      <div class="game-layout">
+        <div class="stage" tabindex="0" role="application" aria-label="Lunar lander game. Up arrow fires the main engine, left and right arrows fire the side thrusters, R restarts, Space pauses.">
+          <canvas class="game-canvas"></canvas>
+        </div>
+        <aside class="panel">
+          <dl class="hud">
+            <div><dt>Score</dt><dd data-hud="score">0</dd></div>
+            <div><dt>Horizontal speed</dt><dd data-hud="vx">0</dd></div>
+            <div><dt>Vertical speed</dt><dd data-hud="vy">0</dd></div>
+            <div><dt>Angle</dt><dd data-hud="angle">0°</dd></div>
+            <div><dt>Leg contact</dt><dd data-hud="legs">○ ○</dd></div>
+            <div><dt>Engine frames (main / side)</dt><dd data-hud="fuel">0 / 0</dd></div>
+          </dl>
+          <p class="keys"><kbd>↑</kbd>/<kbd>W</kbd> main engine · <kbd>←</kbd>/<kbd>A</kbd> push left · <kbd>→</kbd>/<kbd>D</kbd> push right · <kbd>R</kbd> restart · <kbd>Space</kbd> pause</p>
+          <div class="touch-controls" aria-label="Touch controls">
+            <button class="touch" data-engine="left" aria-label="Push left">◀</button>
+            <button class="touch" data-engine="main" aria-label="Main engine">▲</button>
+            <button class="touch" data-engine="right" aria-label="Push right">▶</button>
+          </div>
+          <div class="button-row">
+            <button class="button" data-action="restart">Restart</button>
+            <button class="button" data-action="new">New scenario</button>
+          </div>
+          <p class="muted">Scenario <span data-seed>–</span></p>
+          <p class="sr-only" aria-live="polite" data-status></p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- WATCH -->
+    <section id="watch" class="section">
+      <div class="section-head">
+        <h2>Watch the AI</h2>
+        <p>The network scores each of the four actions with a <em>Q-value</em>, its estimate of the future reward, and picks the highest one. The bars show what it is "thinking" at every step.</p>
+      </div>
+      <div class="controls">
+        <label>Agent <select name="agent"></select></label>
+        <label>Mode
+          <select name="mode">
+            <option value="live">Live (JavaScript physics)</option>
+            <option value="replay">Replay (recorded in Python)</option>
+          </select>
+        </label>
+        <label hidden>Scenario <select name="scenario"></select></label>
+        <label>Speed
+          <select name="speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <button class="button" data-action="next">Next episode</button>
+      </div>
+      <div class="game-layout">
+        <div class="stage"><canvas class="game-canvas"></canvas></div>
+        <aside class="panel">
+          <h3>Q-values</h3>
+          <div class="qchart" data-qchart></div>
+          <p>Chosen action: <strong data-action-label>–</strong></p>
+          <p class="muted" data-note></p>
+          <p class="muted" aria-live="polite" data-info></p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VERSUS -->
+    <section id="versus" class="section">
+      <div class="section-head">
+        <h2>Human vs AI</h2>
+        <p>Same terrain, same initial push, same moment. You fly on the left, the AI flies on the right. The higher score wins.</p>
+      </div>
+      <div class="controls">
+        <label>Opponent <select name="opponent"></select></label>
+        <button class="button primary" data-action="duel">New duel</button>
+        <button class="button" data-action="rematch">Rematch (same scenario)</button>
+        <span class="scoreboard" data-scoreboard></span>
+        <button class="button ghost small" data-action="reset-score">Reset score</button>
+      </div>
+      <div class="stage versus-grid" tabindex="0" role="application" aria-label="Human versus AI. Use the arrow keys to fly the left lander.">
+        <div>
+          <h3 class="duel-title">You</h3>
+          <canvas class="game-canvas" data-canvas="human"></canvas>
+          <dl class="hud compact" data-hud-panel="human">
+            <div><dt>Score</dt><dd data-hud="score">0</dd></div>
+            <div><dt>Engine frames</dt><dd data-hud="fuel">0 / 0</dd></div>
+            <div><dt>Legs</dt><dd data-hud="legs">○ ○</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h3 class="duel-title">AI</h3>
+          <canvas class="game-canvas" data-canvas="ai"></canvas>
+          <dl class="hud compact" data-hud-panel="ai">
+            <div><dt>Score</dt><dd data-hud="score">0</dd></div>
+            <div><dt>Engine frames</dt><dd data-hud="fuel">0 / 0</dd></div>
+            <div><dt>Legs</dt><dd data-hud="legs">○ ○</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="touch-controls" aria-label="Touch controls">
+        <button class="touch" data-engine="left" aria-label="Push left">◀</button>
+        <button class="touch" data-engine="main" aria-label="Main engine">▲</button>
+        <button class="touch" data-engine="right" aria-label="Push right">▶</button>
+      </div>
+      <div class="card result" data-result hidden>
+        <h3 data-verdict></h3>
+        <table>
+          <thead><tr><th scope="col">Pilot</th><th scope="col">Score</th><th scope="col">Outcome</th><th scope="col">Engine frames (main / side)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="muted">Scenario <span data-seed>–</span></p>
+      <p class="sr-only" aria-live="polite" data-status></p>
+    </section>
+
+    <!-- FAULT LAB -->
+    <section id="faultlab" class="section">
+      <div class="section-head">
+        <h2>Fault Lab</h2>
+        <p>The AI is flying. Break things. Faults act immediately, mid-flight, exactly like the fault wrappers used in the experiments. Compare how the baseline and the fault-aware agents cope.</p>
+      </div>
+      <div class="game-layout">
+        <div class="stage"><canvas class="game-canvas"></canvas></div>
+        <aside class="panel">
+          <label class="block">Agent <select name="agent"></select></label>
+          <fieldset>
+            <legend>Engines</legend>
+            <button class="toggle" data-fault-toggle="leftEngine" aria-pressed="false" title="Disables action 1 (Gymnasium's 'left orientation engine'), which pushes the lander to the left">Kill left thruster</button>
+            <button class="toggle" data-fault-toggle="rightEngine" aria-pressed="false" title="Disables action 3, which pushes the lander to the right">Kill right thruster</button>
+            <button class="toggle" data-fault-toggle="sputter" aria-pressed="false" title="The main engine misfires 80% of the time">Main engine sputter</button>
+          </fieldset>
+          <fieldset>
+            <legend>Sensors</legend>
+            <label class="slider" for="fl-noise">Noise
+              <input id="fl-noise" type="range" min="0" max="1" step="0.05" value="0" data-fault-slider="noise">
+              <output for="fl-noise">σ 0.00</output>
+            </label>
+            <label class="slider" for="fl-delay">Delay
+              <input id="fl-delay" type="range" min="0" max="1" step="0.1" value="0" data-fault-slider="delay">
+              <output for="fl-delay">0 steps</output>
+            </label>
+          </fieldset>
+          <p class="fault-status" data-fault-status aria-live="polite"></p>
+          <div class="button-row">
+            <button class="button" data-action="retry">Retry scenario</button>
+            <button class="button" data-action="new">New scenario</button>
+            <button class="button ghost" data-action="clear">Repair all</button>
+          </div>
+          <p class="muted" aria-live="polite" data-info></p>
+        </aside>
+      </div>
+      <div class="card">
+        <h3>This session</h3>
+        <table data-stats>
+          <thead><tr><th scope="col">Agent</th><th scope="col">Attempts</th><th scope="col">Landings</th><th scope="col">Crashes</th><th scope="col">Time-outs</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section id="results" class="section">
+      <div class="section-head">
+        <h2>Results</h2>
+        <p>Every number and figure here is produced by the project's scripts. See the README for how to reproduce them.</p>
+      </div>
+      <p class="card placeholder" data-placeholder hidden>The experiments have not been run yet. Results will appear here after training (see the README).</p>
+      <ol class="findings" data-findings></ol>
+      <div class="figure-grid" data-figures></div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how" class="section prose">
+      <div class="section-head">
+        <h2>How it works</h2>
+      </div>
+      <div class="how-grid">
+        <article class="card">
+          <h3>The environment</h3>
+          <p><strong>State:</strong> 8 numbers: position (x, y), velocity (x, y), angle, angular velocity, and whether each leg touches the ground.</p>
+          <p><strong>Actions:</strong> 4 choices every 1/50 s: do nothing, push left, main engine, push right.</p>
+          <p><strong>Reward:</strong> points for getting closer to the pad, slower and more upright; +10 per leg on the ground; small costs for every engine frame; +100 for coming to rest, −100 for crashing. 200 points counts as "solved".</p>
+        </article>
+        <article class="card">
+          <h3>Deep Q-Network</h3>
+          <p>A neural network estimates <em>Q(s, a)</em>, the total future reward of taking action <em>a</em> in state <em>s</em> and acting well afterwards. It learns from the Bellman target <em>r + γ · max<sub>a′</sub> Q<sub>target</sub>(s′, a′)</em>.</p>
+          <ul>
+            <li><strong>Replay buffer:</strong> past transitions are stored and sampled at random, which breaks harmful correlations.</li>
+            <li><strong>Target network:</strong> a slowly updated copy provides stable targets.</li>
+            <li><strong>ε-greedy:</strong> the agent explores randomly at first, then increasingly trusts its Q-values.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Double &amp; Dueling DQN</h3>
+          <p><strong>Double DQN</strong> lets the online network choose the next action and the target network evaluate it, reducing the over-estimation of Q-values.</p>
+          <p><strong>Dueling DQN</strong> splits the network into a state value <em>V(s)</em> and action advantages <em>A(s, a)</em>: <em>Q = V + A − mean(A)</em>. The ablation compares all four combinations over several seeds.</p>
+        </article>
+        <article class="card">
+          <h3>Breaking things on purpose</h3>
+          <p>Faults are injected as environment wrappers at a random moment mid-flight: a dead side thruster, a sputtering main engine, noisy sensors and delayed sensors, each with a severity from 0 to 1.</p>
+          <p>The baseline agent never saw a fault in training. The <strong>fault-aware</strong> agents trained with random faults, and one of them also sees its last four observations, so it can notice that the engines are not responding.</p>
+        </article>
+      </div>
+      <figure class="card diagram">
+        <svg viewBox="0 0 760 260" role="img" aria-labelledby="dqn-title dqn-desc">
+          <title id="dqn-title">The DQN training loop</title>
+          <desc id="dqn-desc">The agent observes the state, picks an action with epsilon-greedy over its Q-network, the environment returns a reward and the next state, the transition goes into the replay buffer, minibatches from the buffer train the Q-network against targets from the target network, which is periodically copied from the Q-network.</desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#9fb3ff"/>
+            </marker>
+          </defs>
+          <g font-family="system-ui, sans-serif" font-size="14" fill="#e8ecff" text-anchor="middle">
+            <rect x="20" y="30" width="160" height="60" rx="10" fill="#1e2547" stroke="#6c7dff"/>
+            <text x="100" y="56">Environment</text><text x="100" y="76" font-size="12" fill="#aab4e8">LunarLander</text>
+            <rect x="300" y="30" width="160" height="60" rx="10" fill="#1e2547" stroke="#6c7dff"/>
+            <text x="380" y="56">Q-network</text><text x="380" y="76" font-size="12" fill="#aab4e8">ε-greedy action</text>
+            <rect x="580" y="30" width="160" height="60" rx="10" fill="#1e2547" stroke="#6c7dff"/>
+            <text x="660" y="56">Replay buffer</text><text x="660" y="76" font-size="12" fill="#aab4e8">100k transitions</text>
+            <rect x="300" y="170" width="160" height="60" rx="10" fill="#1e2547" stroke="#f5b942"/>
+            <text x="380" y="196">Target network</text><text x="380" y="216" font-size="12" fill="#aab4e8">copied every 1k steps</text>
+            <rect x="580" y="170" width="160" height="60" rx="10" fill="#1e2547" stroke="#4ade80"/>
+            <text x="660" y="196">Gradient step</text><text x="660" y="216" font-size="12" fill="#aab4e8">Huber loss, Adam</text>
+          </g>
+          <g stroke="#9fb3ff" stroke-width="2" fill="none" marker-end="url(#arrow)">
+            <path d="M180 50 L298 50"/>
+            <path d="M300 75 L182 75"/>
+            <path d="M180 85 C 400 140, 520 120, 600 92"/>
+            <path d="M660 92 L660 168"/>
+            <path d="M580 200 L462 200"/>
+            <path d="M600 170 C 560 130, 500 110, 462 85"/>
+            <path d="M380 92 L380 168" stroke-dasharray="5 4"/>
+          </g>
+          <g font-family="system-ui, sans-serif" font-size="12" fill="#c7d0ff" text-anchor="middle">
+            <text x="240" y="44">state s</text>
+            <text x="240" y="92">action a</text>
+            <text x="470" y="140">(s, a, r, s′, done)</text>
+            <text x="700" y="134">minibatch</text>
+            <text x="520" y="192">targets</text>
+            <text x="560" y="122">update</text>
+            <text x="350" y="134">copy</text>
+          </g>
+        </svg>
+        <figcaption>The DQN loop: act, store, sample, learn, and periodically refresh the target network.</figcaption>
+      </figure>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>[Course Name] · [Your Name]</p>
+    <p><a href="https://github.com/egeakici/resilient-lunar-lander" rel="noopener">Source code on GitHub</a> · MIT License · Physics: <a href="https://github.com/piqnt/planck.js" rel="noopener">planck.js</a> · Environment: <a href="https://gymnasium.farama.org/environments/box2d/lunar_lander/" rel="noopener">Gymnasium LunarLander</a></p>
+  </footer>
+</body>
+</html>
