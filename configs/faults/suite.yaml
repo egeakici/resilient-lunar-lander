@@ -1,0 +1,17 @@
+# Robustness suite (Phase 4): every agent x fault type x severity, on the same episode seeds.
+# Episode seed -> terrain, initial push, fault onset and (for side_engine) the failing side,
+# so every agent faces exactly the same scenarios.
+
+episodes: 100             # episodes per (agent, fault, severity) cell
+seed_base: 3000000        # episode seeds: seed_base, seed_base + 1, ...
+severities: [0.0, 0.25, 0.5, 0.75, 1.0]
+faults: [side_engine, main_sputter, sensor_noise, sensor_delay]
+
+# FaultConfig parameters shared by every cell (see configs/base.yaml for their meaning).
+fault_params:
+  onset_min: 0
+  onset_max: 150
+  side: random
+  max_sigma: 0.5
+  max_delay: 10
+  max_sputter: 0.8
