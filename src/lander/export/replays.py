@@ -23,8 +23,9 @@ from typing import Any
 import numpy as np
 
 from lander.agents.dqn import DQNAgent
-from lander.config import EnvConfig, FaultConfig
+from lander.agents.registry import env_config_for
 from lander.envs.factory import make_env
+from lander.evaluation.showcase import EPISODES, SCENARIOS, SEED_BASE, representative_index
 
 COLUMNS = [
     "x",
@@ -47,18 +48,7 @@ COLUMNS = [
 FLAG_MAIN, FLAG_LEFT, FLAG_RIGHT, FLAG_LEG0, FLAG_LEG1, FLAG_FAULT = 1, 2, 4, 8, 16, 32
 ENGINE_FLAGS = {1: FLAG_LEFT, 2: FLAG_MAIN, 3: FLAG_RIGHT}
 
-SCENARIOS: dict[str, tuple[str, FaultConfig]] = {
-    "clean": ("No faults", FaultConfig()),
-    "dead_left_engine": (
-        "Left engine dies mid-flight",
-        FaultConfig(type="side_engine", side="left", severity=1.0),
-    ),
-    "sputter": ("Main engine sputters (p = 0.6)", FaultConfig(type="main_sputter", severity=0.75)),
-    "noise": (
-        "Heavy sensor noise (sigma = 0.375)",
-        FaultConfig(type="sensor_noise", severity=0.75),
-    ),
-}
+__all__ = ["COLUMNS", "SCENARIOS", "export_replays", "record_replay_episode", "terrain_of"]
 
 
 def terrain_of(env: Any) -> dict[str, Any]:
@@ -139,14 +129,18 @@ def export_replays(
     agent_name: str,
     scenario: str,
     out_path: str | Path,
-    episodes: int = 10,
-    seed_base: int = 7_000_000,
+    episodes: int = EPISODES,
+    seed_base: int = SEED_BASE,
     frame_step: int = 2,
 ) -> dict[str, Any]:
-    """Record ``episodes`` replays of one agent in one scenario and write them as JSON."""
+    """Record ``episodes`` replays of one agent in one scenario and write them as JSON.
+
+    The scenarios and seeds are the showcase ones (``lander.evaluation.showcase``), shared
+    with the README GIFs; ``representative`` is the index of the episode the GIF shows.
+    """
     label, fault = SCENARIOS[scenario]
     agent = DQNAgent.load(checkpoint)
-    env = make_env(EnvConfig(obs_stack=agent.obs_stack, faults=fault))
+    env = make_env(env_config_for(agent, fault))
     data = {
         "format": 1,
         "agent": agent_name,
@@ -161,6 +155,7 @@ def export_replays(
         ],
     }
     env.close()
+    data["representative"] = representative_index([e["outcome"] for e in data["episodes"]])
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
