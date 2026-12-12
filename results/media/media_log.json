@@ -1,0 +1,35 @@
+{
+  "heuristic_landing": {
+    "agent": "heuristic",
+    "fault": {
+      "type": "none",
+      "severity": 1.0,
+      "onset_min": 0,
+      "onset_max": 150,
+      "side": "random",
+      "max_sigma": 0.5,
+      "max_delay": 10,
+      "max_sputter": 0.8,
+      "p_none": 0.3,
+      "random_types": [
+        "side_engine",
+        "main_sputter",
+        "sensor_noise",
+        "sensor_delay"
+      ],
+      "severity_min": 0.25,
+      "severity_max": 1.0
+    },
+    "attempts": 2,
+    "seed": 5000001,
+    "return": 270.02254427378875,
+    "length": 183,
+    "terminated": true,
+    "truncated": false,
+    "crashed": false,
+    "landed": true,
+    "success": true,
+    "main_engine_frames": 78,
+    "side_engine_frames": 17
+  }
+}

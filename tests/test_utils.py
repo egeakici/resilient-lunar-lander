@@ -1,8 +1,10 @@
-"""Tests for seeding, logging and device utilities."""
+"""Tests for seeding, logging, device and JSON utilities."""
 
 from __future__ import annotations
 
 import csv
+import json
+import math
 import random
 from pathlib import Path
 
@@ -12,6 +14,7 @@ import pytest
 import torch
 
 from lander.utils.device import resolve_device
+from lander.utils.jsonio import json_safe, write_json
 from lander.utils.logging import CSVLogger
 from lander.utils.seeding import derive_seed, episode_seeds, seed_env, set_global_seed
 
@@ -92,3 +95,12 @@ def test_resolve_device() -> None:
     assert resolve_device("auto").type in {"cpu", "cuda", "mps"}
     with pytest.raises(ValueError):
         resolve_device("tpu")
+
+
+def test_write_json_is_strict(tmp_path):
+    data = {"a": float("nan"), "b": [np.float32(1.5), math.inf], "c": np.int64(3), "d": "x"}
+    assert json_safe(data) == {"a": None, "b": [1.5, None], "c": 3, "d": "x"}
+    path = write_json(tmp_path / "sub" / "out.json", data)
+    text = path.read_text(encoding="utf-8")
+    assert "NaN" not in text and "Infinity" not in text
+    assert json.loads(text)["c"] == 3
