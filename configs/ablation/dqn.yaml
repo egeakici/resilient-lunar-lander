@@ -1,0 +1,9 @@
+# Ablation variant: Vanilla DQN.
+extends: ../base.yaml
+
+experiment: ablation
+variant: dqn
+
+agent:
+  double: false
+  dueling: false

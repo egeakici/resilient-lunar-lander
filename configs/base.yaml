@@ -1,0 +1,44 @@
+# Shared defaults for every experiment. Other configs `extends` this file and only
+# state what differs. Any value can be overridden on the command line:
+#   python scripts/train.py --config configs/ablation/dqn.yaml --set agent.learning_rate=1e-3
+
+experiment: default
+variant: dqn
+seed: 0
+device: cpu          # cpu | cuda | mps | auto (best available accelerator)
+run_root: runs       # runs/<experiment>/<variant>/seed_<n>/
+
+env:
+  id: LunarLander-v3
+  max_episode_steps: null   # null = Gymnasium default (1000 steps)
+  obs_stack: 1              # >1 concatenates the last k observations (ObservationHistory)
+  faults: {}                # fault-injection settings, see configs/faults/
+
+agent:
+  double: false             # Double DQN target
+  dueling: false            # Dueling Q-network
+  hidden_sizes: [256, 256]
+  learning_rate: 6.3e-4
+  gamma: 0.99
+  buffer_size: 100000
+  batch_size: 128
+  learning_starts: 10000    # env steps of random-ish experience before learning starts
+  train_freq: 4             # one learning phase every 4 env steps
+  gradient_steps: 1         # gradient steps per learning phase
+  target_update_interval: 1000
+  tau: 1.0                  # 1.0 = hard update every target_update_interval steps; <1 = soft
+  max_grad_norm: 10.0
+  eps_initial: 1.0
+  eps_final: 0.05
+  exploration_fraction: 0.12  # epsilon decays linearly over this fraction of total_steps
+
+train:
+  total_steps: 500000
+  eval_every: 10000         # env steps between greedy evaluations
+  eval_episodes: 10
+  eval_seed: 1000000        # evaluation episodes use seeds eval_seed, eval_seed+1, ...
+  final_eval_episodes: 100  # "solved" = mean return >= 200 over these episodes
+  progress_bar: true
+
+logging:
+  tensorboard: false        # needs the optional `tensorboard` package

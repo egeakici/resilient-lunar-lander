@@ -1,0 +1,9 @@
+# Ablation variant: Double + Dueling DQN.
+extends: ../base.yaml
+
+experiment: ablation
+variant: double_dueling
+
+agent:
+  double: true
+  dueling: true

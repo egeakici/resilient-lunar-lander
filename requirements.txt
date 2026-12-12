@@ -1,0 +1,16 @@
+# Runtime
+gymnasium[box2d]>=1.0
+torch>=2.1
+numpy>=1.24
+pyyaml>=6.0
+pandas>=2.0
+matplotlib>=3.7
+imageio>=2.31
+imageio-ffmpeg>=0.4
+tqdm>=4.65
+
+# Development
+pytest>=7.4
+ruff>=0.4
+
+# Note: box2d-py needs SWIG at build time. Install it first with `pip install swig`.

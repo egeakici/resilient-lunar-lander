@@ -1,0 +1,5 @@
+# Reduced-step profile for limited compute time. Merge it after an experiment config:
+#   python scripts/train.py --config configs/ablation/dqn.yaml --config configs/quick.yaml
+
+train:
+  total_steps: 200000
