@@ -1,0 +1,65 @@
+{
+  "variant": "dqn",
+  "seed": 2,
+  "config": "configs/ablation/dqn.yaml",
+  "agent": {
+    "double": false,
+    "dueling": false
+  },
+  "source_checkpoint": "runs/ablation/dqn/seed_2/best.pt",
+  "model": "models/baseline.pt",
+  "final_mean_return": 274.2500223735799,
+  "variant_final_mean": 268.224976468232,
+  "rule": "highest final 100-episode eval mean averaged over seeds; ties within 5.0 points broken by seeds reaching 200, then steps to 200",
+  "variants": [
+    {
+      "variant": "double",
+      "seeds": 3,
+      "final_mean": 256.3040419736354,
+      "final_std": 15.679833261934686,
+      "final_ci95": 38.95400887275757,
+      "success_rate": 0.9066666666666666,
+      "solved_seeds": 3,
+      "steps_to_200": 156666.66666666666,
+      "seeds_reached_200": 3,
+      "wall_time_min": 21.462777777777777
+    },
+    {
+      "variant": "double_dueling",
+      "seeds": 3,
+      "final_mean": 266.74746437839303,
+      "final_std": 5.302590874928598,
+      "final_ci95": 13.173429113689789,
+      "success_rate": 0.9233333333333333,
+      "solved_seeds": 3,
+      "steps_to_200": 153333.33333333334,
+      "seeds_reached_200": 3,
+      "wall_time_min": 18.42888888888889
+    },
+    {
+      "variant": "dqn",
+      "seeds": 3,
+      "final_mean": 268.224976468232,
+      "final_std": 7.965904589276698,
+      "final_ci95": 19.79000113499531,
+      "success_rate": 0.9500000000000001,
+      "solved_seeds": 3,
+      "steps_to_200": 143333.33333333334,
+      "seeds_reached_200": 3,
+      "wall_time_min": 19.005555555555553
+    },
+    {
+      "variant": "dueling",
+      "seeds": 3,
+      "final_mean": 270.6533614998962,
+      "final_std": 2.5541621140685153,
+      "final_ci95": 6.345402530231358,
+      "success_rate": 0.9499999999999998,
+      "solved_seeds": 3,
+      "steps_to_200": 166666.66666666666,
+      "seeds_reached_200": 3,
+      "wall_time_min": 29.160555555555554
+    }
+  ],
+  "selected_at": "2026-12-12T18:42:29+00:00"
+}
