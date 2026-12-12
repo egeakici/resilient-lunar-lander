@@ -1,0 +1,46 @@
+[
+  {
+    "name": "baseline",
+    "label": "A: baseline (no faults)",
+    "file": "models/baseline.json",
+    "arch": "mlp",
+    "double": false,
+    "obs_stack": 1,
+    "action_history": false,
+    "train_steps": 500000,
+    "train_fault_type": "none"
+  },
+  {
+    "name": "fault_aware",
+    "label": "B: fault-aware",
+    "file": "models/fault_aware.json",
+    "arch": "mlp",
+    "double": false,
+    "obs_stack": 1,
+    "action_history": false,
+    "train_steps": 290000,
+    "train_fault_type": "random"
+  },
+  {
+    "name": "fault_aware_history",
+    "label": "C: fault-aware + history",
+    "file": "models/fault_aware_history.json",
+    "arch": "mlp",
+    "double": false,
+    "obs_stack": 4,
+    "action_history": false,
+    "train_steps": 610000,
+    "train_fault_type": "random"
+  },
+  {
+    "name": "fault_aware_v2",
+    "label": "D: v2 fine-tuned",
+    "file": "models/fault_aware_v2.json",
+    "arch": "mlp",
+    "double": false,
+    "obs_stack": 1,
+    "action_history": false,
+    "train_steps": 100000,
+    "train_fault_type": "random"
+  }
+]

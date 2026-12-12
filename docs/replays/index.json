@@ -1,0 +1,146 @@
+[
+  {
+    "agent": "baseline",
+    "scenario": "clean",
+    "label": "No faults",
+    "file": "replays/baseline__clean.json",
+    "episodes": 10,
+    "landed": 10,
+    "representative": 2
+  },
+  {
+    "agent": "baseline",
+    "scenario": "dead_left_engine",
+    "label": "Left thruster dies mid-flight",
+    "file": "replays/baseline__dead_left_engine.json",
+    "episodes": 10,
+    "landed": 8,
+    "representative": 3
+  },
+  {
+    "agent": "baseline",
+    "scenario": "sputter",
+    "label": "Main engine misfires 40% of the time",
+    "file": "replays/baseline__sputter.json",
+    "episodes": 10,
+    "landed": 3,
+    "representative": 1
+  },
+  {
+    "agent": "baseline",
+    "scenario": "noise",
+    "label": "Sensor noise (sigma = 0.25)",
+    "file": "replays/baseline__noise.json",
+    "episodes": 10,
+    "landed": 0,
+    "representative": 6
+  },
+  {
+    "agent": "fault_aware",
+    "scenario": "clean",
+    "label": "No faults",
+    "file": "replays/fault_aware__clean.json",
+    "episodes": 10,
+    "landed": 6,
+    "representative": 8
+  },
+  {
+    "agent": "fault_aware",
+    "scenario": "dead_left_engine",
+    "label": "Left thruster dies mid-flight",
+    "file": "replays/fault_aware__dead_left_engine.json",
+    "episodes": 10,
+    "landed": 5,
+    "representative": 9
+  },
+  {
+    "agent": "fault_aware",
+    "scenario": "sputter",
+    "label": "Main engine misfires 40% of the time",
+    "file": "replays/fault_aware__sputter.json",
+    "episodes": 10,
+    "landed": 5,
+    "representative": 7
+  },
+  {
+    "agent": "fault_aware",
+    "scenario": "noise",
+    "label": "Sensor noise (sigma = 0.25)",
+    "file": "replays/fault_aware__noise.json",
+    "episodes": 10,
+    "landed": 5,
+    "representative": 0
+  },
+  {
+    "agent": "fault_aware_history",
+    "scenario": "clean",
+    "label": "No faults",
+    "file": "replays/fault_aware_history__clean.json",
+    "episodes": 10,
+    "landed": 10,
+    "representative": 2
+  },
+  {
+    "agent": "fault_aware_history",
+    "scenario": "dead_left_engine",
+    "label": "Left thruster dies mid-flight",
+    "file": "replays/fault_aware_history__dead_left_engine.json",
+    "episodes": 10,
+    "landed": 1,
+    "representative": 9
+  },
+  {
+    "agent": "fault_aware_history",
+    "scenario": "sputter",
+    "label": "Main engine misfires 40% of the time",
+    "file": "replays/fault_aware_history__sputter.json",
+    "episodes": 10,
+    "landed": 1,
+    "representative": 6
+  },
+  {
+    "agent": "fault_aware_history",
+    "scenario": "noise",
+    "label": "Sensor noise (sigma = 0.25)",
+    "file": "replays/fault_aware_history__noise.json",
+    "episodes": 10,
+    "landed": 3,
+    "representative": 0
+  },
+  {
+    "agent": "fault_aware_v2",
+    "scenario": "clean",
+    "label": "No faults",
+    "file": "replays/fault_aware_v2__clean.json",
+    "episodes": 10,
+    "landed": 10,
+    "representative": 6
+  },
+  {
+    "agent": "fault_aware_v2",
+    "scenario": "dead_left_engine",
+    "label": "Left thruster dies mid-flight",
+    "file": "replays/fault_aware_v2__dead_left_engine.json",
+    "episodes": 10,
+    "landed": 7,
+    "representative": 9
+  },
+  {
+    "agent": "fault_aware_v2",
+    "scenario": "sputter",
+    "label": "Main engine misfires 40% of the time",
+    "file": "replays/fault_aware_v2__sputter.json",
+    "episodes": 10,
+    "landed": 2,
+    "representative": 0
+  },
+  {
+    "agent": "fault_aware_v2",
+    "scenario": "noise",
+    "label": "Sensor noise (sigma = 0.25)",
+    "file": "replays/fault_aware_v2__noise.json",
+    "episodes": 10,
+    "landed": 0,
+    "representative": 4
+  }
+]

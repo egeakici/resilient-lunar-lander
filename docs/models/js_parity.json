@@ -1,0 +1,82 @@
+{
+  "heuristic": {
+    "python": {
+      "mean_return": 215.28411608957404,
+      "success_rate": 0.85,
+      "landed_rate": 0.86,
+      "crashed_rate": 0.12
+    },
+    "js": {
+      "mean_return": 251.63640378621065,
+      "success_rate": 0.95,
+      "landed_rate": 0.97,
+      "crashed_rate": 0.03
+    },
+    "episodes": 100,
+    "live_ok": true
+  },
+  "baseline": {
+    "python": {
+      "mean_return": 279.96600889191313,
+      "success_rate": 0.99,
+      "landed_rate": 0.99,
+      "crashed_rate": 0.0
+    },
+    "js": {
+      "mean_return": 272.14284620454345,
+      "success_rate": 1,
+      "landed_rate": 1,
+      "crashed_rate": 0
+    },
+    "episodes": 100,
+    "live_ok": true
+  },
+  "fault_aware": {
+    "python": {
+      "mean_return": 232.68755145043676,
+      "success_rate": 0.87,
+      "landed_rate": 0.94,
+      "crashed_rate": 0.01
+    },
+    "js": {
+      "mean_return": 225.0793737260866,
+      "success_rate": 0.88,
+      "landed_rate": 0.95,
+      "crashed_rate": 0.02
+    },
+    "episodes": 100,
+    "live_ok": true
+  },
+  "fault_aware_history": {
+    "python": {
+      "mean_return": 268.0774832633746,
+      "success_rate": 0.98,
+      "landed_rate": 0.98,
+      "crashed_rate": 0.02
+    },
+    "js": {
+      "mean_return": 259.7242146221255,
+      "success_rate": 0.98,
+      "landed_rate": 0.98,
+      "crashed_rate": 0.02
+    },
+    "episodes": 100,
+    "live_ok": true
+  },
+  "fault_aware_v2": {
+    "python": {
+      "mean_return": 258.90576211702717,
+      "success_rate": 0.98,
+      "landed_rate": 0.98,
+      "crashed_rate": 0.0
+    },
+    "js": {
+      "mean_return": 240.93177313864376,
+      "success_rate": 0.93,
+      "landed_rate": 0.97,
+      "crashed_rate": 0.01
+    },
+    "episodes": 100,
+    "live_ok": true
+  }
+}
