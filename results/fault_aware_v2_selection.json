@@ -1,0 +1,72 @@
+{
+  "base_variant": "dqn",
+  "init_from": "models/baseline.pt",
+  "selected_at": "2026-12-12T21:18:16+00:00",
+  "rule": "seed whose selected checkpoint has the highest robustness score (mean landed rate over the validation fault cells) on fresh validation seeds, among seeds with clean success >= the validation threshold; if none qualifies, the highest clean success",
+  "agents": {
+    "fault_aware_v2": {
+      "seed": 0,
+      "source_checkpoint": "runs/fault_aware_v2/fault_aware_v2/seed_0/best.pt",
+      "model": "models/fault_aware_v2.pt",
+      "selected_step": 100000,
+      "final_robust_score": 0.5458333333333333,
+      "final_clean_success": 0.96,
+      "final_eligible": true,
+      "seeds": [
+        {
+          "seed": 0,
+          "best_step": 100000,
+          "final_robust_score": 0.5458333333333333,
+          "final_clean_success": 0.96,
+          "final_eligible": true
+        },
+        {
+          "seed": 1,
+          "best_step": 120000,
+          "final_robust_score": 0.5708333333333333,
+          "final_clean_success": 0.94,
+          "final_eligible": false
+        },
+        {
+          "seed": 2,
+          "best_step": 120000,
+          "final_robust_score": 0.5291666666666667,
+          "final_clean_success": 0.94,
+          "final_eligible": false
+        }
+      ]
+    },
+    "fault_aware_v2_memory": {
+      "seed": 0,
+      "source_checkpoint": "runs/fault_aware_v2/fault_aware_v2_memory/seed_0/best.pt",
+      "model": "models/fault_aware_v2_memory.pt",
+      "selected_step": 0,
+      "final_robust_score": 0.47916666666666674,
+      "final_clean_success": 1.0,
+      "final_eligible": true,
+      "seeds": [
+        {
+          "seed": 0,
+          "best_step": 0,
+          "final_robust_score": 0.47916666666666674,
+          "final_clean_success": 1.0,
+          "final_eligible": true
+        },
+        {
+          "seed": 1,
+          "best_step": 0,
+          "final_robust_score": 0.47916666666666674,
+          "final_clean_success": 1.0,
+          "final_eligible": true
+        },
+        {
+          "seed": 2,
+          "best_step": 0,
+          "final_robust_score": 0.47916666666666674,
+          "final_clean_success": 1.0,
+          "final_eligible": true
+        }
+      ]
+    }
+  }
+}

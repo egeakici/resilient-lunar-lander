@@ -1,0 +1,53 @@
+{
+  "base_variant": "dqn",
+  "selected_at": "2026-12-12T19:26:13+00:00",
+  "rule": "seed with the highest final 100-episode eval mean under RandomFaults",
+  "agents": {
+    "fault_aware": {
+      "seed": 0,
+      "source_checkpoint": "runs/fault_aware/fault_aware/seed_0/best.pt",
+      "model": "models/fault_aware.pt",
+      "final_mean_return": 161.28882642978414,
+      "seeds": [
+        {
+          "seed": 0,
+          "final_mean_return": 161.28882642978414,
+          "final_success_rate": 0.6
+        },
+        {
+          "seed": 1,
+          "final_mean_return": 140.4216090568508,
+          "final_success_rate": 0.52
+        },
+        {
+          "seed": 2,
+          "final_mean_return": 100.58442866353846,
+          "final_success_rate": 0.49
+        }
+      ]
+    },
+    "fault_aware_history": {
+      "seed": 0,
+      "source_checkpoint": "runs/fault_aware/fault_aware_history/seed_0/best.pt",
+      "model": "models/fault_aware_history.pt",
+      "final_mean_return": 150.37924235729378,
+      "seeds": [
+        {
+          "seed": 0,
+          "final_mean_return": 150.37924235729378,
+          "final_success_rate": 0.62
+        },
+        {
+          "seed": 1,
+          "final_mean_return": 142.30571126372885,
+          "final_success_rate": 0.59
+        },
+        {
+          "seed": 2,
+          "final_mean_return": 122.73919766605798,
+          "final_success_rate": 0.44
+        }
+      ]
+    }
+  }
+}

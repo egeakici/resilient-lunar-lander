@@ -1,0 +1,7 @@
+variant,seed,step0_robust,step0_clean,best_step,best_robust,best_clean,max_step,max_robust,max_clean,eligible_checkpoints,checkpoints,min_clean,fresh_robust,fresh_clean,fresh_eligible,fresh_noise_cell,fresh_noise_landed
+fault_aware_v2,0,0.4833,0.98,100000,0.575,0.98,360000,0.6333,0.64,4,20,0.62,0.5458333333333333,0.96,True,sensor_noise:0.25,0.0
+fault_aware_v2,1,0.4833,0.98,120000,0.55,1.0,360000,0.5542,0.76,3,20,0.64,0.5708333333333333,0.94,False,sensor_noise:0.25,0.5
+fault_aware_v2,2,0.4833,0.98,120000,0.5708,1.0,120000,0.5708,1.0,6,20,0.46,0.5291666666666667,0.94,False,sensor_noise:0.25,0.3333333333333333
+fault_aware_v2_memory,0,0.4833,0.98,0,0.4833,0.98,80000,0.4667,0.9,0,20,0.38,0.47916666666666674,1.0,True,sensor_noise:0.25,0.0
+fault_aware_v2_memory,1,0.4833,0.98,0,0.4833,0.98,80000,0.45,0.66,0,20,0.1,0.47916666666666674,1.0,True,sensor_noise:0.25,0.0
+fault_aware_v2_memory,2,0.4833,0.98,0,0.4833,0.98,320000,0.5083,0.9,0,20,0.14,0.47916666666666674,1.0,True,sensor_noise:0.25,0.0
