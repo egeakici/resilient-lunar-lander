@@ -1,0 +1,17 @@
+# Agent B: trained with RandomFaults (8-dim observation).
+# train_fault_aware.py adds agent.double / agent.dueling from results/baseline_selection.json,
+# so this agent uses the same architecture as the selected baseline.
+extends: ../base.yaml
+
+experiment: fault_aware
+variant: fault_aware
+
+env:
+  faults:
+    type: random          # new fault type + severity at every reset (see base.yaml)
+    p_none: 0.3
+    severity_min: 0.25
+    severity_max: 1.0
+
+train:
+  total_steps: 1000000

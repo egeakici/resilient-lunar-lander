@@ -1,0 +1,3 @@
+# Reduced-step profile for the fault-aware runs (train_fault_aware.py --quick).
+train:
+  total_steps: 400000

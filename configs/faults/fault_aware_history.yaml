@@ -1,0 +1,8 @@
+# Agent C: like B, plus ObservationHistory(4): the agent sees the last 4 observations
+# (32-dim input), so it can detect faults from the dynamics.
+extends: fault_aware.yaml
+
+variant: fault_aware_history
+
+env:
+  obs_stack: 4
