@@ -12,7 +12,19 @@ env:
   id: LunarLander-v3
   max_episode_steps: null   # null = Gymnasium default (1000 steps)
   obs_stack: 1              # >1 concatenates the last k observations (ObservationHistory)
-  faults: {}                # fault-injection settings, see configs/faults/
+  faults:                   # fault injection (src/lander/envs/faults.py)
+    type: none              # none | side_engine | main_sputter | sensor_noise | sensor_delay | random
+    severity: 1.0           # in [0, 1]; ignored by `random`
+    onset_min: 0            # fault activates at a step sampled from [onset_min, onset_max]
+    onset_max: 150
+    side: random            # side_engine: left | right | random (sampled per episode)
+    max_sigma: 0.5          # sensor_noise: sigma = severity * max_sigma (observation units)
+    max_delay: 10           # sensor_delay: k = round(severity * max_delay) steps
+    max_sputter: 0.8        # main_sputter: misfire probability p = severity * max_sputter
+    p_none: 0.3             # random: probability of a fault-free episode
+    random_types: [side_engine, main_sputter, sensor_noise, sensor_delay]
+    severity_min: 0.25      # random: severity ~ U[severity_min, severity_max]
+    severity_max: 1.0
 
 agent:
   double: false             # Double DQN target
@@ -39,6 +51,7 @@ train:
   eval_seed: 1000000        # evaluation episodes use seeds eval_seed, eval_seed+1, ...
   final_eval_episodes: 100  # "solved" = mean return >= 200 over these episodes
   progress_bar: true
+  torch_threads: 1          # one thread per process: fastest for small MLPs, safe in parallel
 
 logging:
   tensorboard: false        # needs the optional `tensorboard` package

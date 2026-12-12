@@ -35,6 +35,31 @@ class ConfigError(ValueError):
 # --------------------------------------------------------------------------------------
 
 
+FAULT_TYPES = ("side_engine", "main_sputter", "sensor_noise", "sensor_delay")
+
+
+@dataclass
+class FaultConfig:
+    """Fault-injection settings (see ``lander.envs.faults``).
+
+    ``type`` is ``none``, one of :data:`FAULT_TYPES`, or ``random`` (``RandomFaults``: a new
+    fault type and severity are sampled at every reset).
+    """
+
+    type: str = "none"
+    severity: float = 1.0  # in [0, 1]; ignored by ``random``
+    onset_min: int = 0  # the fault activates at a step sampled from [onset_min, onset_max]
+    onset_max: int = 150
+    side: str = "random"  # side_engine only: left | right | random (sampled per episode)
+    max_sigma: float = 0.5  # sensor_noise: sigma = severity * max_sigma
+    max_delay: int = 10  # sensor_delay: k = round(severity * max_delay)
+    max_sputter: float = 0.8  # main_sputter: p = severity * max_sputter
+    p_none: float = 0.3  # random only: probability of a fault-free episode
+    random_types: list[str] = field(default_factory=lambda: list(FAULT_TYPES))
+    severity_min: float = 0.25  # random only: severity ~ U[severity_min, severity_max]
+    severity_max: float = 1.0
+
+
 @dataclass
 class EnvConfig:
     """Environment settings."""
@@ -42,7 +67,7 @@ class EnvConfig:
     id: str = "LunarLander-v3"
     max_episode_steps: int | None = None  # None keeps Gymnasium's default (1000)
     obs_stack: int = 1  # >1 enables the ObservationHistory wrapper
-    faults: dict[str, Any] = field(default_factory=dict)  # fault wrapper settings (Phase 4)
+    faults: FaultConfig = field(default_factory=FaultConfig)
 
 
 @dataclass
@@ -77,6 +102,7 @@ class TrainConfig:
     eval_seed: int = 1_000_000  # base seed of the evaluation episodes (disjoint from training)
     final_eval_episodes: int = 100
     progress_bar: bool = True
+    torch_threads: int = 1  # small MLPs: one thread per process is fastest and avoids contention
 
 
 @dataclass
