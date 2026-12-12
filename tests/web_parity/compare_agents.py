@@ -18,8 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from lander.agents.registry import load_agent
-from lander.config import EnvConfig
+from lander.agents.registry import env_config_for, load_agent
 from lander.envs.factory import make_env
 from lander.evaluation.evaluate import evaluate_agent, summarize
 from lander.utils.jsonio import write_json
@@ -66,7 +65,7 @@ def main() -> int:
             print(f"[skip] {name}: {spec} not found")
             continue
         agent = load_agent(spec)
-        env = make_env(EnvConfig(obs_stack=getattr(agent, "obs_stack", 1)))
+        env = make_env(env_config_for(agent))
         seeds = range(PYTHON_SEED_BASE, PYTHON_SEED_BASE + args.episodes)
         py = summarize(evaluate_agent(agent, env, seeds))
         env.close()

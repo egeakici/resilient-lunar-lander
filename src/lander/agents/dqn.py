@@ -21,12 +21,26 @@ CHECKPOINT_FORMAT = 1
 
 
 def _make_adam(params: Any, lr: float) -> torch.optim.Adam:
-    """Adam with the fused kernel when available (about 3x faster for these small MLPs)."""
+    """Adam with the fused kernel when available (about 3x faster for these small MLPs).
+
+    ``params`` may be a list of tensors or of parameter-group dicts.
+    """
     params = list(params)
     try:
         return torch.optim.Adam(params, lr=lr, fused=True)
     except (RuntimeError, TypeError, ValueError):
         return torch.optim.Adam(params, lr=lr)
+
+
+def parameter_groups(net: torch.nn.Module, obs_dim: int, lr: float, input_lr_scale: float):
+    """Optimizer groups: input-layer weights (``lr * input_lr_scale``) and everything else."""
+    if input_lr_scale == 1.0:
+        return list(net.parameters())
+    inputs, rest = [], []
+    for _, param in net.named_parameters():
+        is_input = param.ndim == 2 and param.shape[1] == obs_dim
+        (inputs if is_input else rest).append(param)
+    return [{"params": rest, "lr": lr}, {"params": inputs, "lr": lr * input_lr_scale}]
 
 
 class DQNAgent(Agent):
@@ -48,6 +62,8 @@ class DQNAgent(Agent):
         training: Allocate the optimizer and replay buffer (``False`` for inference only).
         obs_stack: Number of stacked observations (stored as metadata).
         variant: Name of the variant (stored as metadata).
+        action_history: Whether the input also holds the last ``obs_stack`` actions one-hot
+            (``ObservationActionHistory``; stored as metadata).
     """
 
     def __init__(
@@ -61,12 +77,14 @@ class DQNAgent(Agent):
         training: bool = True,
         obs_stack: int = 1,
         variant: str = "dqn",
+        action_history: bool = False,
     ) -> None:
         self.obs_dim = obs_dim
         self.n_actions = n_actions
         self.cfg = cfg
         self.device = torch.device(device)
         self.obs_stack = obs_stack
+        self.action_history = action_history
         self.variant = variant
         self.name = variant
         self.rng = np.random.default_rng(seed)
@@ -82,7 +100,8 @@ class DQNAgent(Agent):
         self.optimizer: torch.optim.Optimizer | None = None
         self.buffer: ReplayBuffer | None = None
         if training:
-            self.optimizer = _make_adam(self.q.parameters(), cfg.learning_rate)
+            groups = parameter_groups(self.q, obs_dim, cfg.learning_rate, cfg.input_lr_scale)
+            self.optimizer = _make_adam(groups, cfg.learning_rate)
             buffer_seed = None if seed is None else int(self.rng.integers(2**31))
             self.buffer = ReplayBuffer(cfg.buffer_size, obs_dim, self.device, buffer_seed)
 
@@ -187,6 +206,7 @@ class DQNAgent(Agent):
             "variant": self.variant,
             "obs_dim": self.obs_dim,
             "obs_stack": self.obs_stack,
+            "action_history": self.action_history,
             "n_actions": self.n_actions,
             "train_steps": self.train_steps,
             "arch": "dueling" if self.cfg.dueling else "mlp",
@@ -220,6 +240,7 @@ class DQNAgent(Agent):
             training=False,
             obs_stack=meta.get("obs_stack", 1),
             variant=meta.get("variant", "dqn"),
+            action_history=bool(meta.get("action_history", False)),
         )
         agent.q.load_state_dict(ckpt["state_dict"])
         agent.hard_update()

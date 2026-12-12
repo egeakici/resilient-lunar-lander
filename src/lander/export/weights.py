@@ -4,7 +4,7 @@ Format::
 
     {
       "format": 1, "arch": "mlp" | "dueling", "obs_dim": 8, "obs_stack": 1, "n_actions": 4,
-      "hidden_sizes": [256, 256], "variant": "...", "train_steps": ...,
+      "action_history": false, "hidden_sizes": [256, 256], "variant": "...", "train_steps": ...,
       "layers":    [{"W": [[...], ...], "b": [...]}, ...],   # MLP layers, or the dueling trunk
       "value":     [...],                                     # dueling only
       "advantage": [...]                                      # dueling only
@@ -12,6 +12,10 @@ Format::
 
 ``W`` has PyTorch's ``(out_features, in_features)`` layout; every layer except the last of
 each stack is followed by a ReLU. Numbers are rounded to 5 significant digits.
+
+Input format: ``obs_stack`` observations, oldest first; with ``action_history`` they are
+followed by one-hot encodings of the last ``obs_stack`` commanded actions (see
+``lander.envs.history.ObservationActionHistory``), so ``obs_dim = obs_stack * (8 + 4)``.
 """
 
 from __future__ import annotations
@@ -55,6 +59,7 @@ def agent_to_json(agent: DQNAgent) -> dict[str, Any]:
         "arch": "dueling" if agent.cfg.dueling else "mlp",
         "obs_dim": agent.obs_dim,
         "obs_stack": agent.obs_stack,
+        "action_history": bool(agent.action_history),
         "n_actions": agent.n_actions,
         "hidden_sizes": list(agent.cfg.hidden_sizes),
         "variant": agent.variant,

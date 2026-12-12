@@ -58,6 +58,13 @@ class FaultConfig:
     random_types: list[str] = field(default_factory=lambda: list(FAULT_TYPES))
     severity_min: float = 0.25  # random only: severity ~ U[severity_min, severity_max]
     severity_max: float = 1.0
+    # random only: per-type upper severity limits, e.g. {main_sputter: 0.5} (missing = 1.0)
+    severity_caps: dict[str, float] = field(default_factory=dict)
+    # random only: curriculum. If set, the upper severity of every type rises linearly from
+    # curriculum_start to its cap over the first curriculum_fraction of training (the trainer
+    # reports progress); None = no curriculum.
+    curriculum_start: float | None = None
+    curriculum_fraction: float = 0.5
 
 
 @dataclass
@@ -67,6 +74,11 @@ class EnvConfig:
     id: str = "LunarLander-v3"
     max_episode_steps: int | None = None  # None keeps Gymnasium's default (1000)
     obs_stack: int = 1  # >1 enables the ObservationHistory wrapper
+    # Also feed one-hot encodings of the last obs_stack actions (ObservationActionHistory).
+    action_history: bool = False
+    # Exponential moving average on the 6 continuous observation dims (ObservationFilter):
+    # y_t = alpha * x_t + (1 - alpha) * y_(t-1). None = no filter.
+    filter_alpha: float | None = None
     faults: FaultConfig = field(default_factory=FaultConfig)
 
 
@@ -90,6 +102,27 @@ class AgentConfig:
     eps_initial: float = 1.0
     eps_final: float = 0.05
     exploration_fraction: float = 0.12
+    # Learning-rate multiplier for the input layer's weights. A stacked input repeats nearly
+    # the same values k times, so Adam's per-weight steps add up to a ~k times larger change of
+    # the first layer's output; 1 / k keeps it comparable to a single-observation network.
+    input_lr_scale: float = 1.0
+
+
+@dataclass
+class ValidationConfig:
+    """Fixed validation set for robust checkpoint selection (``train.selection: robust``).
+
+    Cells are ``"<fault>:<severity>"`` strings; every cell uses the same episode seeds
+    ``seed_base, seed_base + 1, ...`` (disjoint from the fault suite's 3,000,000+).
+    """
+
+    seed_base: int = 4_000_000
+    clean_episodes: int = 50
+    episodes_per_cell: int = 30
+    cells: list[str] = field(default_factory=list)
+    min_clean_success: float = 0.95  # a checkpoint is only eligible above this clean success
+    onset_min: int = 0
+    onset_max: int = 150
 
 
 @dataclass
@@ -103,6 +136,12 @@ class TrainConfig:
     final_eval_episodes: int = 100
     progress_bar: bool = True
     torch_threads: int = 1  # small MLPs: one thread per process is fastest and avoids contention
+    # Fine-tuning: initialise online and target networks from this checkpoint (None = scratch).
+    init_from: str | None = None
+    # Checkpoint selection: "return" (best periodic eval mean return) or "robust" (validation
+    # robustness score, see lander.training.validation).
+    selection: str = "return"
+    validation: ValidationConfig = field(default_factory=ValidationConfig)
 
 
 @dataclass

@@ -6,7 +6,8 @@ import gymnasium as gym
 
 from lander.config import EnvConfig
 from lander.envs.faults import apply_faults
-from lander.envs.history import ObservationHistory
+from lander.envs.filters import ObservationFilter
+from lander.envs.history import ObservationActionHistory, ObservationHistory
 from lander.envs.metrics import EpisodeMetrics
 
 
@@ -19,8 +20,11 @@ def make_env(cfg: EnvConfig, render_mode: str | None = None, seed: int | None = 
     2. ``EpisodeMetrics`` -- sees the true observation and the executed action,
     3. fault injection (``cfg.faults``) -- corrupts actions on the way in and
        observations on the way out,
-    4. ``ObservationHistory`` (if ``cfg.obs_stack > 1``) -- stacks the *corrupted*
-       observations, exactly what the agent would perceive.
+    4. ``ObservationFilter`` (if ``cfg.filter_alpha`` is set) -- the agent's own sensor
+       smoothing, applied to the corrupted observations,
+    5. ``ObservationActionHistory`` (if ``cfg.action_history``) or ``ObservationHistory``
+       (if ``cfg.obs_stack > 1``) -- stacks what the agent perceives (plus, for the former,
+       the actions it commanded).
 
     Args:
         cfg: Environment configuration.
@@ -33,6 +37,10 @@ def make_env(cfg: EnvConfig, render_mode: str | None = None, seed: int | None = 
     env = gym.make(cfg.id, **kwargs)
     env = EpisodeMetrics(env)
     env = apply_faults(env, cfg.faults, seed=seed)
-    if cfg.obs_stack > 1:
+    if cfg.filter_alpha is not None:
+        env = ObservationFilter(env, cfg.filter_alpha)
+    if cfg.action_history:
+        env = ObservationActionHistory(env, cfg.obs_stack)
+    elif cfg.obs_stack > 1:
         env = ObservationHistory(env, cfg.obs_stack)
     return env

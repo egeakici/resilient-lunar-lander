@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from lander.agents.registry import agent_label, load_agent
+from lander.agents.registry import agent_label, env_config_for, load_agent
 from lander.config import add_config_arguments, config_from_args
 from lander.envs.factory import make_env
 from lander.evaluation.aggregate import markdown_table
@@ -44,7 +44,15 @@ def main() -> None:
     frames, summaries = [], []
     for spec in args.agent:
         agent = load_agent(spec, seed=args.seed_base)
-        env_cfg = dataclasses.replace(cfg.env, obs_stack=getattr(agent, "obs_stack", 1))
+        agent_env = env_config_for(agent, cfg.env.faults)
+        env_cfg = dataclasses.replace(
+            cfg.env,
+            obs_stack=agent_env.obs_stack,
+            action_history=agent_env.action_history,
+            filter_alpha=agent_env.filter_alpha
+            if agent_env.filter_alpha is not None
+            else cfg.env.filter_alpha,
+        )
         env = make_env(env_cfg)
         records = evaluate_agent(agent, env, seeds, progress=True, desc=agent_label(spec))
         env.close()

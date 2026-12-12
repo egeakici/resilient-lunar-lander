@@ -301,11 +301,18 @@ class SensorDelay(FaultInjection):
 
 
 class RandomFaults(FaultInjection):
-    """Training-time fault randomisation.
+    """Training-time fault randomisation, with optional severity caps and curriculum.
 
     At every reset: with probability ``cfg.p_none`` the episode is fault-free; otherwise a
     fault type is drawn uniformly from ``cfg.random_types`` and a severity uniformly from
-    ``[cfg.severity_min, cfg.severity_max]``. The onset is sampled as for every fault.
+    ``[lower, upper(type)]`` (see :meth:`severity_range`). The onset is sampled as for every
+    fault.
+
+    * ``cfg.severity_caps`` limits the upper severity per fault type (e.g. to keep
+      physically unrecoverable sputter levels out of training).
+    * ``cfg.curriculum_start``: the upper severity of every type rises linearly from this value
+      to its cap over the first ``cfg.curriculum_fraction`` of training. The trainer reports
+      training progress with :meth:`set_progress`; without it, progress is 1 (full range).
     """
 
     def __init__(self, env: gym.Env, cfg: FaultConfig, seed: int | None = None) -> None:
@@ -316,16 +323,55 @@ class RandomFaults(FaultInjection):
             raise ValueError("need 0 <= severity_min <= severity_max <= 1")
         if not 0.0 <= cfg.p_none <= 1.0:
             raise ValueError("p_none must be in [0, 1]")
+        bad_caps = {k: v for k, v in cfg.severity_caps.items() if k not in FAULT_TYPES}
+        if bad_caps or not all(0.0 <= float(v) <= 1.0 for v in cfg.severity_caps.values()):
+            raise ValueError(
+                f"severity_caps must map fault types to [0, 1], got {cfg.severity_caps}"
+            )
+        if cfg.curriculum_start is not None and not 0.0 <= cfg.curriculum_start <= 1.0:
+            raise ValueError("curriculum_start must be in [0, 1]")
+        if not 0.0 < cfg.curriculum_fraction <= 1.0:
+            raise ValueError("curriculum_fraction must be in (0, 1]")
         super().__init__(env, FaultModel(0.0), cfg.onset_min, cfg.onset_max, seed)
         self.cfg = cfg
+        self.progress = 1.0
+
+    def set_progress(self, progress: float) -> None:
+        """Training progress in [0, 1] (drives the curriculum; takes effect at the next reset)."""
+        self.progress = float(np.clip(progress, 0.0, 1.0))
+
+    def severity_cap(self, fault_type: str) -> float:
+        """Upper severity limit of ``fault_type`` once the curriculum is complete."""
+        return min(float(self.cfg.severity_caps.get(fault_type, 1.0)), self.cfg.severity_max)
+
+    def severity_range(self, fault_type: str) -> tuple[float, float]:
+        """``(lower, upper)`` severity of ``fault_type`` at the current progress."""
+        cap = self.severity_cap(fault_type)
+        upper = cap
+        start = self.cfg.curriculum_start
+        if start is not None and start < cap:
+            level = min(1.0, self.progress / self.cfg.curriculum_fraction)
+            upper = start + (cap - start) * level
+        return min(self.cfg.severity_min, upper), upper
 
     def _select_model(self) -> None:
         if self.rng.random() < self.cfg.p_none:
             self.model = FaultModel(0.0)
             return
         fault_type = self.cfg.random_types[int(self.rng.integers(len(self.cfg.random_types)))]
-        severity = float(self.rng.uniform(self.cfg.severity_min, self.cfg.severity_max))
+        lower, upper = self.severity_range(fault_type)
+        severity = float(self.rng.uniform(lower, upper))
         self.model = make_fault_model(fault_type, severity, self.cfg)
+
+
+def find_wrapper(env: gym.Env, cls: type) -> Any:
+    """The first wrapper of type ``cls`` in ``env``'s wrapper chain (or ``None``)."""
+    current: Any = env
+    while current is not None:
+        if isinstance(current, cls):
+            return current
+        current = getattr(current, "env", None)
+    return None
 
 
 def apply_faults(env: gym.Env, cfg: FaultConfig, seed: int | None = None) -> gym.Env:

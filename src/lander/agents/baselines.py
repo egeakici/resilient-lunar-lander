@@ -14,6 +14,8 @@ class Agent:
 
     name = "agent"
     obs_stack = 1
+    action_history = False  # input also holds the last obs_stack actions (one-hot)
+    filter_alpha: float | None = None  # EMA sensor filter put in front of the agent
 
     def reset(self) -> None:
         """Called at the start of every episode."""
