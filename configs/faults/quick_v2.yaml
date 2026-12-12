@@ -1,0 +1,3 @@
+# Reduced-step profile for the v2 fine-tuning runs (train_fault_aware_v2.py --quick).
+train:
+  total_steps: 200000

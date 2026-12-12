@@ -1,0 +1,22 @@
+# Agent v2 + memory ("fault_aware_v2_memory"): like fault_aware_v2, but the network sees the
+# last 8 observations plus the last 8 actions it commanded (one-hot): 8 * (8 + 4) = 96 inputs.
+# With its own actions in view it can notice "I fired the left thruster and nothing happened".
+# The baseline's weights are copied into the newest-observation inputs (all others start at
+# zero), so fine-tuning starts from exactly the baseline's behaviour (lander/training/finetune.py).
+extends: fault_aware_v2.yaml
+
+variant: fault_aware_v2_memory
+
+env:
+  obs_stack: 8
+  action_history: true
+
+agent:
+  # Fine-tuning the 96-input network is less stable than the 8-input one
+  # (configs/faults/finetune_stability.md, made by scripts/diagnose_finetune.py):
+  # - the 96 inputs repeat nearly the same observation 8 times, so the input layer's learning
+  #   rate is scaled by 1/8 to keep its effective step size equal to the 8-input network's;
+  # - even so, at 3e-5 clean success kept dipping below 95% (and once to 0%); at 1e-5 it stayed
+  #   at 100% from 40k steps on in the diagnostic run, so the memory agent uses 1e-5.
+  learning_rate: 1.0e-5
+  input_lr_scale: 0.125

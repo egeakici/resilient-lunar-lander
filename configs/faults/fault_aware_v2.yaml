@@ -1,0 +1,57 @@
+# Agent v2 ("fault_aware_v2"): fine-tune the selected baseline under capped random faults with
+# a severity curriculum, and keep the checkpoint that is most robust on a fixed validation set.
+# Why each setting exists: see results/fault_analysis.md and the README section "v2".
+# train_fault_aware_v2.py adds agent.double / agent.dueling from results/baseline_selection.json.
+extends: ../base.yaml
+
+experiment: fault_aware_v2
+variant: fault_aware_v2
+
+env:
+  faults:
+    type: random
+    p_none: 0.4               # 40% clean episodes keep the clean skill in the replay buffer
+    severity_min: 0.1
+    severity_max: 1.0
+    # Per-type caps = highest suite severity before the first "unrecoverable" cell
+    # (results/fault_analysis.md, "Recoverability"). Sputter above 0.5 cannot even hover (the
+    # physical check in the same file); noise above 0.5 and delay above 0.75 defeat every agent,
+    # including the heuristic. Training on hopeless episodes only teaches the agent to give up.
+    # (State of the suite when v2 was trained. With the v2 and +filter agents added, sputter
+    # 0.75 and delay 1.0 now reach just over 30% landed; results/fault_analysis.md lists both.)
+    severity_caps: {side_engine: 1.0, main_sputter: 0.5, sensor_noise: 0.5, sensor_delay: 0.75}
+    curriculum_start: 0.2     # max severity rises linearly from 0.2 to each cap ...
+    curriculum_fraction: 0.5  # ... over the first half of training
+
+agent:
+  # Fine-tuning stability (configs/faults/finetune_stability.md, scripts/diagnose_finetune.py):
+  # with the baseline's own learning rate (1e-4) the fine-tuned policy lost the clean task
+  # (gradually to 60% clean success in one diagnostic run, abruptly to 0% -- hovering until the
+  # time limit -- in another). 3e-5 with slower target updates had the fewest dips.
+  learning_rate: 3.0e-5
+  target_update_interval: 4000
+  eps_initial: 0.1            # the baseline already flies; explore only a little
+  eps_final: 0.02
+  exploration_fraction: 0.25
+  learning_starts: 10000      # fill the replay buffer with the baseline's own flights first
+
+train:
+  total_steps: 400000
+  eval_every: 20000
+  init_from: models/baseline.pt
+  selection: robust
+  validation:
+    seed_base: 4000000        # disjoint from the fault suite (3000000+) and all other seeds
+    clean_episodes: 50
+    episodes_per_cell: 30
+    min_clean_success: 0.95   # checkpoints below 95% clean success are not eligible
+    # Recoverable or partially recoverable cells only (results/fault_analysis.md).
+    cells:
+      - side_engine:0.5
+      - side_engine:1.0
+      - main_sputter:0.25
+      - main_sputter:0.5
+      - sensor_noise:0.25
+      - sensor_noise:0.5
+      - sensor_delay:0.5
+      - sensor_delay:0.75
