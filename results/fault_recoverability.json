@@ -1,0 +1,196 @@
+{
+  "cells": [
+    {
+      "fault": "side_engine",
+      "severity": 0.0,
+      "best_agent": "baseline",
+      "best_landed": 1.0,
+      "best_landed_lo": 0.9630051925239981,
+      "best_landed_hi": 1.0,
+      "class": "recoverable"
+    },
+    {
+      "fault": "side_engine",
+      "severity": 0.25,
+      "best_agent": "baseline",
+      "best_landed": 1.0,
+      "best_landed_lo": 0.9630051925239981,
+      "best_landed_hi": 1.0,
+      "class": "recoverable"
+    },
+    {
+      "fault": "side_engine",
+      "severity": 0.5,
+      "best_agent": "baseline",
+      "best_landed": 0.98,
+      "best_landed_lo": 0.9299868370580063,
+      "best_landed_hi": 0.9944981477650318,
+      "class": "recoverable"
+    },
+    {
+      "fault": "side_engine",
+      "severity": 0.75,
+      "best_agent": "baseline",
+      "best_landed": 0.92,
+      "best_landed_lo": 0.8500173312059693,
+      "best_landed_hi": 0.9589070305141891,
+      "class": "recoverable"
+    },
+    {
+      "fault": "side_engine",
+      "severity": 1.0,
+      "best_agent": "baseline",
+      "best_landed": 0.87,
+      "best_landed_lo": 0.7901947810519012,
+      "best_landed_hi": 0.9224290614158575,
+      "class": "recoverable"
+    },
+    {
+      "fault": "main_sputter",
+      "severity": 0.0,
+      "best_agent": "baseline",
+      "best_landed": 1.0,
+      "best_landed_lo": 0.9630051925239981,
+      "best_landed_hi": 1.0,
+      "class": "recoverable"
+    },
+    {
+      "fault": "main_sputter",
+      "severity": 0.25,
+      "best_agent": "fault_aware",
+      "best_landed": 0.86,
+      "best_landed_lo": 0.7786263961619276,
+      "best_landed_hi": 0.914737342455351,
+      "class": "recoverable"
+    },
+    {
+      "fault": "main_sputter",
+      "severity": 0.5,
+      "best_agent": "heuristic+filter",
+      "best_landed": 0.43,
+      "best_landed_lo": 0.3373313900052838,
+      "best_landed_hi": 0.5278478830413564,
+      "class": "partial"
+    },
+    {
+      "fault": "main_sputter",
+      "severity": 0.75,
+      "best_agent": "heuristic+filter",
+      "best_landed": 0.31,
+      "best_landed_lo": 0.22779563206132378,
+      "best_landed_hi": 0.40626239477955695,
+      "class": "partial"
+    },
+    {
+      "fault": "main_sputter",
+      "severity": 1.0,
+      "best_agent": "heuristic+filter",
+      "best_landed": 0.25,
+      "best_landed_lo": 0.1754509400372426,
+      "best_landed_hi": 0.3430464637007583,
+      "class": "unrecoverable"
+    },
+    {
+      "fault": "sensor_noise",
+      "severity": 0.0,
+      "best_agent": "baseline",
+      "best_landed": 1.0,
+      "best_landed_lo": 0.9630051925239981,
+      "best_landed_hi": 1.0,
+      "class": "recoverable"
+    },
+    {
+      "fault": "sensor_noise",
+      "severity": 0.25,
+      "best_agent": "heuristic+filter",
+      "best_landed": 0.76,
+      "best_landed_lo": 0.6676748127670786,
+      "best_landed_hi": 0.8330878873454004,
+      "class": "partial"
+    },
+    {
+      "fault": "sensor_noise",
+      "severity": 0.5,
+      "best_agent": "fault_aware",
+      "best_landed": 0.44,
+      "best_landed_lo": 0.34671865400968327,
+      "best_landed_hi": 0.537720722887437,
+      "class": "partial"
+    },
+    {
+      "fault": "sensor_noise",
+      "severity": 0.75,
+      "best_agent": "fault_aware_history",
+      "best_landed": 0.2,
+      "best_landed_lo": 0.1333659225590988,
+      "best_landed_hi": 0.28883096192650237,
+      "class": "unrecoverable"
+    },
+    {
+      "fault": "sensor_noise",
+      "severity": 1.0,
+      "best_agent": "fault_aware_history",
+      "best_landed": 0.14,
+      "best_landed_lo": 0.08526265754464905,
+      "best_landed_hi": 0.22137360383807236,
+      "class": "unrecoverable"
+    },
+    {
+      "fault": "sensor_delay",
+      "severity": 0.0,
+      "best_agent": "baseline",
+      "best_landed": 1.0,
+      "best_landed_lo": 0.9630051925239981,
+      "best_landed_hi": 1.0,
+      "class": "recoverable"
+    },
+    {
+      "fault": "sensor_delay",
+      "severity": 0.25,
+      "best_agent": "heuristic",
+      "best_landed": 0.96,
+      "best_landed_lo": 0.9016278276739262,
+      "best_landed_hi": 0.984336949448152,
+      "class": "recoverable"
+    },
+    {
+      "fault": "sensor_delay",
+      "severity": 0.5,
+      "best_agent": "fault_aware",
+      "best_landed": 0.92,
+      "best_landed_lo": 0.8500173312059693,
+      "best_landed_hi": 0.9589070305141891,
+      "class": "recoverable"
+    },
+    {
+      "fault": "sensor_delay",
+      "severity": 0.75,
+      "best_agent": "fault_aware",
+      "best_landed": 0.55,
+      "best_landed_lo": 0.45244427031643447,
+      "best_landed_hi": 0.6438562489359654,
+      "class": "partial"
+    },
+    {
+      "fault": "sensor_delay",
+      "severity": 1.0,
+      "best_agent": "fault_aware_v2",
+      "best_landed": 0.32,
+      "best_landed_lo": 0.2366901081545688,
+      "best_landed_hi": 0.4166280225367919,
+      "class": "partial"
+    }
+  ],
+  "severity_caps": {
+    "side_engine": 1.0,
+    "main_sputter": 0.75,
+    "sensor_noise": 0.5,
+    "sensor_delay": 1.0
+  },
+  "training_caps": {
+    "side_engine": 1.0,
+    "main_sputter": 0.5,
+    "sensor_noise": 0.5,
+    "sensor_delay": 0.75
+  }
+}

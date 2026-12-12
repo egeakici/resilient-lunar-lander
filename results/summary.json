@@ -1,0 +1,15 @@
+{
+  "findings": [
+    "The hand-written heuristic controller scores 215 on average and lands 86% of episodes: a strong reference for the DQN agents.",
+    "In the ablation, DQN performed best with a final mean return of 268 over 3 seeds; it becomes the baseline agent.",
+    "The baseline DQN lands 100% of fault-free episodes; the most damaging fault at full severity is sensor noise (landed rate drops to 0%).",
+    "v1 fault-aware vs baseline (landed rate, paired McNemar test, Holm-corrected): significantly better in 2 cells (sensor noise 0.25, sensor noise 0.5), significantly worse in 2 (side-engine failure 1, main-engine sputter 0.75).",
+    "v1 fault-aware + history vs baseline (landed rate, paired McNemar test, Holm-corrected): significantly better in 5 cells (sensor noise 0.25, sensor noise 0.5, sensor noise 0.75, sensor noise 1, sensor delay 1), significantly worse in 2 (side-engine failure 1, main-engine sputter 0.75).",
+    "Without faults the success rates are 100% (baseline (no faults)), 81% (fault-aware), 97% (fault-aware + history): the clean-task cost of the v1 fault training.",
+    "Cells where no agent (including the heuristic) lands at least 30% of the episodes: main-engine sputter 1, sensor noise 0.75, sensor noise 1. Severity caps used for the v2 training curriculum (computed before the v2 and +filter agents existed): side-engine failure 1, main-engine sputter 0.5, sensor noise 0.5, sensor delay 0.75; recomputed on the current suite: side-engine failure 1, main-engine sputter 0.75, sensor noise 0.5, sensor delay 1. Details: `results/fault_analysis.md`.",
+    "D: v2 fine-tuned vs baseline (landed rate, paired McNemar test, Holm-corrected): significantly better in 1 cell (sensor delay 1), significantly worse in 0. Pooled (paired, unadjusted): landed 89.0% vs 91.1% on the 7 recoverable cells (-2.1 points, +38/\u221253, p = 0.14); 20.5% vs 14.5% on the 6 partial cells (+6.0 points, +64/\u221228, p = 0.00022); 46.9% vs 45.9% on the 16 faulty cells (+1.0 points, +102/\u221286, p = 0.27).",
+    "D: v2 fine-tuned: on the validation set, 3 of 3 seeds raised the robustness score above the starting (baseline) value of 48.3%: 57.5% (seed 0, step 100000), 55.0% (seed 1, step 120000), 57.1% (seed 2, step 120000). Fresh re-check: 54.6% with clean success 96%, 57.1% with clean success 94%, 52.9% with clean success 94% (seeds 0, 1, 2); landed in the lowest sensor-noise validation cell on the fresh seeds: 0%, 50%, 33%. Lowest clean success during fine-tuning: 62%, 64%, 46%.",
+    "E: v2 + memory (no improvement found = baseline) kept fine-tuning step 0 on all 3 seeds: 0 of 60 later checkpoints reached 95% clean success on validation (lowest clean success per seed: 38%, 10%, 14%), so the promoted model is the baseline itself. In the fault suite it matches the baseline in all 2000 episodes.",
+    "The sensor filter helps heuristic most under sensor noise (landed 2% \u2192 21% mean over severities, 8% \u2192 76% at severity 0.25); for the others the change under sensor noise is 0% \u2192 0% (A: baseline (no faults)), 0% \u2192 2% (D: v2 fine-tuned)."
+  ]
+}
