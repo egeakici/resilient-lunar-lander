@@ -15,16 +15,33 @@ class CSVLogger:
 
     Rows are flushed immediately, so a log can be inspected while training runs.
     Missing keys in later rows are written as empty cells; unknown keys raise ``KeyError``.
+
+    Args:
+        path: CSV file path (parent folders are created).
+        fieldnames: Optional explicit header.
+        append: Continue an existing file (its header is reused) instead of overwriting it.
     """
 
-    def __init__(self, path: str | Path, fieldnames: list[str] | None = None) -> None:
+    def __init__(
+        self, path: str | Path, fieldnames: list[str] | None = None, append: bool = False
+    ) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._file = self.path.open("w", newline="", encoding="utf-8")
         self._writer: csv.DictWriter | None = None
         self._fieldnames = list(fieldnames) if fieldnames else None
-        if self._fieldnames:
-            self._init_writer(self._fieldnames)
+
+        existing_header = None
+        if append and self.path.is_file() and self.path.stat().st_size > 0:
+            with self.path.open(newline="", encoding="utf-8") as f:
+                existing_header = next(csv.reader(f), None)
+        if existing_header:
+            self._fieldnames = existing_header
+            self._file = self.path.open("a", newline="", encoding="utf-8")
+            self._writer = csv.DictWriter(self._file, fieldnames=existing_header)
+        else:
+            self._file = self.path.open("w", newline="", encoding="utf-8")
+            if self._fieldnames:
+                self._init_writer(self._fieldnames)
 
     def _init_writer(self, fieldnames: list[str]) -> None:
         self._writer = csv.DictWriter(self._file, fieldnames=fieldnames)
@@ -51,6 +68,23 @@ class CSVLogger:
 
     def __exit__(self, *exc: object) -> None:
         self.close()
+
+
+def truncate_csv(path: str | Path, column: str, max_value: float) -> None:
+    """Drop rows whose ``column`` value exceeds ``max_value`` (used when resuming a run)."""
+    path = Path(path)
+    if not path.is_file():
+        return
+    with path.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = [r for r in reader if r.get(column) and float(r[column]) <= max_value]
+    if not fieldnames:
+        return
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def make_tensorboard_writer(log_dir: str | Path) -> Any | None:
