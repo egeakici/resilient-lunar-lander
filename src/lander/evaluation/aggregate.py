@@ -55,7 +55,8 @@ def wilson_interval(successes: int, n: int, z: float = 1.96) -> tuple[float, flo
     denom = 1 + z**2 / n
     center = (p + z**2 / (2 * n)) / denom
     half = z * math.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / denom
-    return max(0.0, center - half), min(1.0, center + half)
+    # Rounding can put a bound a hair on the wrong side of p (e.g. 0.9999999 at p = 1).
+    return max(0.0, min(p, center - half)), min(1.0, max(p, center + half))
 
 
 def markdown_table(df: pd.DataFrame, floatfmt: str = ".1f") -> str:
@@ -96,6 +97,56 @@ def load_eval_curves(root: str | Path, experiment: str) -> pd.DataFrame:
         df.insert(0, "variant", path.parent.parent.name)
         frames.append(df)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+def validation_summary(root: str | Path, experiment: str = "fault_aware_v2") -> pd.DataFrame:
+    """One row per robust fine-tuning run: what validation saw at step 0, at the selected
+    checkpoint, at its best checkpoint of any kind and on the fresh re-check.
+
+    Reads ``<root>/<experiment>/<variant>/seed_*/eval.csv`` and ``final_eval.json``. Columns:
+    ``step0_*`` (the initial weights = the baseline), ``best_*`` (the checkpoint robust
+    selection kept), ``max_*`` (highest robustness score among later checkpoints, eligible or
+    not), ``eligible_checkpoints`` / ``checkpoints`` (evaluations after step 0 with clean
+    success at or above the threshold), ``min_clean`` (lowest clean success after step 0),
+    ``fresh_*`` (the kept checkpoint on fresh validation seeds) and ``fresh_noise_landed``
+    (landed rate in the lowest sensor-noise validation cell on the fresh seeds).
+    """
+    rows = []
+    for path in sorted(Path(root, experiment).glob("*/seed_*/eval.csv")):
+        ev = pd.read_csv(path)
+        if ev.empty or "robust_score" not in ev:
+            continue
+        final_path = path.with_name("final_eval.json")
+        fin = json.loads(final_path.read_text(encoding="utf-8")) if final_path.is_file() else {}
+        fresh = fin.get("final_validation", {})
+        start, later = ev[ev["step"] == 0], ev[ev["step"] > 0]
+        best_step = fin.get("best_step")
+        best = ev[ev["step"] == best_step]
+        top = later.loc[later["robust_score"].idxmax()] if len(later) else None
+        noise = sorted(k for k in fresh.get("cells", {}) if k.startswith("sensor_noise:"))
+        rows.append(
+            {
+                "variant": path.parent.parent.name,
+                "seed": int(path.parent.name.split("_")[-1]),
+                "step0_robust": float(start["robust_score"].iloc[0]) if len(start) else np.nan,
+                "step0_clean": float(start["success_rate"].iloc[0]) if len(start) else np.nan,
+                "best_step": best_step,
+                "best_robust": float(best["robust_score"].iloc[0]) if len(best) else np.nan,
+                "best_clean": float(best["success_rate"].iloc[0]) if len(best) else np.nan,
+                "max_step": int(top["step"]) if top is not None else None,
+                "max_robust": float(top["robust_score"]) if top is not None else np.nan,
+                "max_clean": float(top["success_rate"]) if top is not None else np.nan,
+                "eligible_checkpoints": int((later["eligible"] == 1).sum()),
+                "checkpoints": len(later),
+                "min_clean": float(later["success_rate"].min()) if len(later) else np.nan,
+                "fresh_robust": fresh.get("robust_score", np.nan),
+                "fresh_clean": fresh.get("clean_success", np.nan),
+                "fresh_eligible": fresh.get("eligible"),
+                "fresh_noise_cell": noise[0] if noise else None,
+                "fresh_noise_landed": fresh["cells"][noise[0]]["landed"] if noise else np.nan,
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def summarize_variants(final: pd.DataFrame) -> pd.DataFrame:
@@ -148,3 +199,24 @@ def curve_band(curves: pd.DataFrame, value: str = "mean_return", smooth: int = 1
     if smooth > 1:
         pivot = pivot.rolling(smooth, min_periods=1).mean()
     return pd.DataFrame({"mean": pivot.mean(axis=1), "std": pivot.std(axis=1, ddof=0)})
+
+
+def permutation_test(x: list[float] | np.ndarray, y: list[float] | np.ndarray) -> float:
+    """Exact two-sided permutation test for a difference in means (all relabelings).
+
+    With ``n`` values per group the smallest attainable p-value is ``2 / C(2n, n)`` (0.1 for
+    3 vs 3 seeds), so small seed counts cannot show a significant difference.
+    """
+    from itertools import combinations
+
+    x, y = np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    pooled = np.concatenate([x, y])
+    observed = abs(x.mean() - y.mean())
+    n, total, extreme = len(x), 0, 0
+    for idx in combinations(range(len(pooled)), n):
+        mask = np.zeros(len(pooled), dtype=bool)
+        mask[list(idx)] = True
+        diff = abs(pooled[mask].mean() - pooled[~mask].mean())
+        extreme += diff >= observed - 1e-12
+        total += 1
+    return extreme / total

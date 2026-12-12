@@ -1,15 +1,22 @@
 """Evaluate agents on every fault type x severity of the robustness suite.
 
-Default agents: random, heuristic, models/baseline.pt and, if they exist,
-models/fault_aware.pt and models/fault_aware_history.pt. Cells are cached in
-runs/fault_suite/cells/, so an interrupted suite resumes where it stopped.
+Default agents (each only if its model exists):
+
+* random, heuristic, models/baseline.pt
+* v1: models/fault_aware.pt, models/fault_aware_history.pt
+* v2: models/fault_aware_v2.pt, models/fault_aware_v2_memory.pt (and ``*_double`` if trained)
+* sensor-filter entries: heuristic+filter, baseline+filter and each v2 agent +filter
+  (EMA filter with the default alpha, see lander/envs/filters.py)
+
+Cells are cached in runs/fault_suite/cells/ (keyed by a hash of the checkpoint), so an
+interrupted suite resumes where it stopped and agents that are already evaluated are reused.
 
 Writes results/fault_suite.csv (long format, one row per episode) and
-results/fault_suite_summary.md.
+results/fault_suite_summary.md (success and landed rates).
 
 Examples:
     python scripts/run_fault_suite.py --workers 4
-    python scripts/run_fault_suite.py --agent heuristic --agent models/baseline.pt
+    python scripts/run_fault_suite.py --agent heuristic --agent models/baseline.pt+filter=0.4
 """
 
 from __future__ import annotations
@@ -20,17 +27,28 @@ from pathlib import Path
 
 from lander.evaluation.fault_suite import SuiteConfig, cell_summary, run_suite, summary_markdown
 
-OPTIONAL_MODELS = ("fault_aware.pt", "fault_aware_history.pt")
+V1_MODELS = ("fault_aware.pt", "fault_aware_history.pt")
+V2_MODELS = (
+    "fault_aware_v2.pt",
+    "fault_aware_v2_memory.pt",
+    "fault_aware_v2_double.pt",
+    "fault_aware_v2_memory_double.pt",
+)
+FILTER = "+filter"
 
 
 def default_agents(models_dir: Path) -> list[str]:
-    agents = ["random", "heuristic"]
+    agents = ["random", "heuristic", f"heuristic{FILTER}"]
     baseline = models_dir / "baseline.pt"
     if baseline.is_file():
-        agents.append(baseline.as_posix())
+        agents += [baseline.as_posix(), baseline.as_posix() + FILTER]
     else:
         print(f"Warning: {baseline} not found (run select_baseline.py); evaluating baselines only.")
-    agents += [(models_dir / m).as_posix() for m in OPTIONAL_MODELS if (models_dir / m).is_file()]
+    agents += [(models_dir / m).as_posix() for m in V1_MODELS if (models_dir / m).is_file()]
+    for m in V2_MODELS:
+        path = models_dir / m
+        if path.is_file():
+            agents += [path.as_posix(), path.as_posix() + FILTER]
     return agents
 
 
@@ -61,12 +79,14 @@ def main() -> int:
     args.summary_out.write_text(summary_markdown(summary, suite), encoding="utf-8")
     print(f"wrote {args.out} ({len(df)} episodes) and {args.summary_out}")
 
-    clean = summary[summary["severity"] == 0.0].groupby("agent", sort=False)["success_rate"].mean()
-    worst = summary[summary["severity"] == 1.0].groupby("agent", sort=False)["success_rate"].mean()
-    for agent in clean.index:
+    clean = summary[summary["severity"] == 0.0].groupby("agent", sort=False)
+    faulty = summary[summary["severity"] > 0].groupby("agent", sort=False)
+    for agent, g in clean:
+        f = faulty.get_group(agent)
         print(
-            f"{agent:>22}: clean success {clean[agent]:.0%}, "
-            f"mean success at severity 1.0 {worst.get(agent, float('nan')):.0%}"
+            f"{agent:>30}: clean success {g['success_rate'].mean():.0%} / landed "
+            f"{g['landed_rate'].mean():.0%}; under faults (mean over cells) success "
+            f"{f['success_rate'].mean():.0%} / landed {f['landed_rate'].mean():.0%}"
         )
     return 0
 

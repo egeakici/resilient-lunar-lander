@@ -25,6 +25,10 @@ COLORS = {
     "baseline": "#4C72B0",
     "fault_aware": "#DD8452",
     "fault_aware_history": "#55A868",
+    "fault_aware_v2": "#8172B3",
+    "fault_aware_v2_memory": "#C44E52",
+    "fault_aware_v2_double": "#DA8BC3",
+    "fault_aware_v2_memory_double": "#CCB974",
 }
 FALLBACK_COLORS = ["#8172B3", "#DA8BC3", "#CCB974", "#64B5CD"]
 
@@ -38,6 +42,10 @@ LABELS = {
     "baseline": "A: baseline (no faults)",
     "fault_aware": "B: fault-aware",
     "fault_aware_history": "C: fault-aware + history",
+    "fault_aware_v2": "D: v2 fine-tuned",
+    "fault_aware_v2_memory": "E: v2 + memory",
+    "fault_aware_v2_double": "D': v2 fine-tuned (Double)",
+    "fault_aware_v2_memory_double": "E': v2 + memory (Double)",
     "side_engine": "Side-engine failure",
     "main_sputter": "Main-engine sputter",
     "sensor_noise": "Sensor noise",
@@ -78,24 +86,52 @@ ORDER = [
     "baseline",
     "fault_aware",
     "fault_aware_history",
+    "fault_aware_v2",
+    "fault_aware_v2_memory",
+    "fault_aware_v2_double",
+    "fault_aware_v2_memory_double",
 ]
+FILTER_SUFFIX = "+filter"
+
+
+def base_name(name: str) -> str:
+    """Agent name without a ``+filter`` suffix."""
+    return name.removesuffix(FILTER_SUFFIX)
+
+
+def is_filtered(name: str) -> bool:
+    """Whether an agent name denotes a network/controller behind a sensor filter."""
+    return name.endswith(FILTER_SUFFIX)
+
+
+def linestyle(name: str) -> str:
+    """Filtered agents are drawn dashed in the colour of their unfiltered version."""
+    return "--" if is_filtered(name) else "-"
 
 
 def ordered(names: object) -> list[str]:
-    """Unique names in canonical order (unknown names last, in their original order)."""
+    """Unique names in canonical order (unknown names last, in their original order).
+
+    A ``+filter`` agent follows its unfiltered version.
+    """
     unique = list(dict.fromkeys(names))
-    return sorted(
-        unique, key=lambda n: (ORDER.index(n) if n in ORDER else len(ORDER), unique.index(n))
-    )
+
+    def key(n: str) -> tuple[int, int, int]:
+        b = base_name(n)
+        return (ORDER.index(b) if b in ORDER else len(ORDER), int(is_filtered(n)), unique.index(n))
+
+    return sorted(unique, key=key)
 
 
 def color(name: str, index: int = 0) -> str:
-    """Colour of an agent/variant (stable across figures)."""
-    return COLORS.get(name, FALLBACK_COLORS[index % len(FALLBACK_COLORS)])
+    """Colour of an agent/variant (stable across figures; filtered = same colour)."""
+    return COLORS.get(base_name(name), FALLBACK_COLORS[index % len(FALLBACK_COLORS)])
 
 
 def label(name: str) -> str:
     """Human-readable label of an agent/variant/fault."""
+    if is_filtered(name):
+        return f"{LABELS.get(base_name(name), base_name(name))} + filter"
     return LABELS.get(name, name)
 
 
