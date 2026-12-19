@@ -2,6 +2,16 @@
 
 *Fault-Tolerant Lunar Landing with DQN from Scratch*
 
+**Course:** CMP4501 · **Semester:** Fall 2026 · **Group:** 17 · **Environment:** LunarLander-v3
+
+### Team Members
+
+| Full Name | Student ID |
+|---|---|
+| Yasin Ege Akıcı | 2364916 |
+| Ali Gökmen Kudaş | 2367122 |
+| Amirhassan Kolahi Avval | 2284195 |
+
 [![Python](https://img.shields.io/badge/python-3.10--3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-from%20scratch-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Gymnasium](https://img.shields.io/badge/Gymnasium-LunarLander--v3-0081A5)](https://gymnasium.farama.org/environments/box2d/lunar_lander/)
@@ -30,16 +40,19 @@
 1. [Overview and motivation](#overview-and-motivation)
 2. [Environment](#environment)
 3. [Method](#method)
-4. [Fault injection](#fault-injection)
-5. [Experiments and results](#experiments-and-results)
-6. [Interactive demo](#interactive-demo)
-7. [Repository structure](#repository-structure)
-8. [Installation](#installation)
-9. [Reproducing the results](#reproducing-the-results)
-10. [Tests](#tests)
-11. [Limitations and future work](#limitations-and-future-work)
-12. [References](#references)
-13. [License and acknowledgements](#license-and-acknowledgements)
+4. [Reward and Penalty Design](#reward-and-penalty-design)
+5. [Exploration Strategy](#exploration-strategy)
+6. [Fault injection](#fault-injection)
+7. [Experiments and results](#experiments-and-results)
+8. [Training Progress Videos](#training-progress-videos)
+9. [Interactive demo](#interactive-demo)
+10. [Repository structure](#repository-structure)
+11. [Installation](#installation)
+12. [Reproducing the results](#reproducing-the-results)
+13. [Tests](#tests)
+14. [Limitations and future work](#limitations-and-future-work)
+15. [References](#references)
+16. [License and acknowledgements](#license-and-acknowledgements)
 
 ---
 
@@ -130,6 +143,127 @@ so the value of a state can be learned even from actions that are rarely taken.
 
 Hyperparameters live in [`configs/base.yaml`](configs/base.yaml) (MLP 256-256, lr 6.3e-4,
 γ = 0.99, batch 128, 500k steps).
+
+## Reward and Penalty Design
+
+The project preserves Gymnasium's original `LunarLander-v3` reward function.
+**No custom reward shaping or penalties were added.** The following details expand the
+reward summary in [Environment](#environment), following the
+[Gymnasium source](https://github.com/Farama-Foundation/Gymnasium/blob/main/gymnasium/envs/box2d/lunar_lander.py)
+and [environment documentation](https://gymnasium.farama.org/environments/box2d/lunar_lander/).
+
+For the true environment state $s=(x,y,v_x,v_y,\theta,\omega,c_L,c_R)$, the shaping potential is
+
+$$
+\Phi(s)=-100\sqrt{x^2+y^2}-100\sqrt{v_x^2+v_y^2}
+-100\lvert\theta\rvert+10c_L+10c_R.
+$$
+
+Here $x,y$ are the normalized position relative to the pad's center and landing height,
+$v_x,v_y$ are scaled velocities, $\theta$ is tilt in radians, and $c_L,c_R$ indicate leg
+contact. The agent's possibly corrupted sensor readings are not used to calculate this
+potential. For an ordinary transition, with the action actually executed by the environment,
+
+$$
+r_t=\Phi(s_{t+1})-\Phi(s_t)
+-0.30\,\mathbf{1}[a_t^{\mathrm{exec}}=2]
+-0.03\,\mathbf{1}[a_t^{\mathrm{exec}}\in\{1,3\}].
+$$
+
+| Component | Original reward term | Purpose and interpretation |
+|---|---|---|
+| Position / distance | $-100\sqrt{x^2+y^2}$ in $\Phi$ | Moving closer to the landing target increases the potential; moving away decreases it. |
+| Velocity | $-100\sqrt{v_x^2+v_y^2}$ in $\Phi$ | Slowing down earns shaping reward and supports a controlled touchdown. |
+| Angle / stability | $-100\lvert\theta\rvert$ in $\Phi$ | Becoming upright earns shaping reward. There is no separate angular-velocity penalty. |
+| Leg contact | $10c_L+10c_R$ in $\Phi$ | Gaining contact earns 10 per leg; losing contact removes 10. Continuous contact does not earn another 10 every frame. |
+| Main engine fuel | $-0.30$ per executed firing step | Encourages fuel economy. |
+| Side engine fuel | $-0.03$ per executed firing step | Discourages unnecessary orientation thrust. |
+| Coming to rest / landing | $+100$ terminal override | Applied when Box2D puts the lander body to sleep; the check does not require being between the flags. |
+| Crash / horizontal out of bounds | $-100$ terminal override | Body contact sets `game_over`; leaving the viewport is detected by $\lvert x\rvert\ge1$. Leg contact alone is allowed. |
+
+The shaping terms enter through their **change**, rather than their absolute value each
+step. Gymnasium initializes the previous potential during reset. On a terminal step,
+the $-100$ crash/exit or $+100$ rest reward **replaces** that step's shaping and fuel reward.
+The rest check runs last, so it would override a simultaneous crash condition; the project's
+outcome flags conservatively count that case as a crash, as documented in
+[`metrics.py`](src/lander/envs/metrics.py). Reaching the 1000-step time limit truncates an
+episode without adding a crash penalty.
+
+Keeping this reward unchanged gives the algorithms a consistent optimization objective
+and a fair comparison. It isolates the effects of fault injection and different training
+strategies, avoiding reward changes as a confounding factor. The
+[fault wrappers](src/lander/envs/faults.py) modify observations or executed actions and pass
+the environment reward through unchanged. Faults can still change the trajectory and fuel
+use, and therefore the rewards received.
+
+**Reward versus checkpoint selection.** v2's robustness score is the mean landed rate
+over eight validation fault cells, with at least 95% clean success required for eligibility.
+It ranks checkpoints; it is not a per-step reward and is not substituted into the DQN
+updates. See the existing [v2 selection explanation](#round-3--v2-fine-tuning-on-survivable-faults)
+and [`validation.py`](src/lander/training/validation.py).
+
+## Exploration Strategy
+
+All DQN variants use **epsilon-greedy** exploration. At environment step $t$, the agent
+explores by sampling an action uniformly with probability $\epsilon(t)$; otherwise it
+exploits the current network's highest Q-value:
+
+$$
+a_t=
+\begin{cases}
+\text{Uniform}(\mathcal{A}), & \text{with probability }\epsilon(t),\\
+\arg\max_{a\in\mathcal{A}}Q_\theta(s_t,a), & \text{with probability }1-\epsilon(t).
+\end{cases}
+$$
+
+The exploratory action may also happen to be the greedy action. The implementation in
+[`dqn.py`](src/lander/agents/dqn.py) uses the linear schedule in
+[`schedules.py`](src/lander/agents/schedules.py):
+
+$$
+D=\left\lfloor\text{exploration\_fraction}\times\text{total\_steps}\right\rfloor,
+\qquad
+\epsilon(t)=\epsilon_i+(\epsilon_f-\epsilon_i)\min\!\left(\frac{t}{D},1\right),\quad t\ge0.
+$$
+
+After $D$ environment steps, epsilon stays at its final value. The resolved, unchanged
+configuration values are:
+
+| Training approach | Initial epsilon | Final epsilon | Decay duration | Training budget | Configuration |
+|---|---:|---:|---:|---:|---|
+| Baseline DQN | 1.00 | 0.05 | 60,000 steps | 500,000 steps | [`dqn.yaml`](configs/ablation/dqn.yaml), inherits [`base.yaml`](configs/base.yaml) |
+| Fault-aware v1 | 1.00 | 0.05 | 120,000 steps | 1,000,000 steps | [`fault_aware.yaml`](configs/faults/fault_aware.yaml) |
+| Fault-aware v1 + history | 1.00 | 0.05 | 120,000 steps | 1,000,000 steps | [`fault_aware_history.yaml`](configs/faults/fault_aware_history.yaml), inherits v1 |
+| Fault-aware v2 | 0.10 | 0.02 | 100,000 steps | 400,000 steps | [`fault_aware_v2.yaml`](configs/faults/fault_aware_v2.yaml) |
+| Fault-aware v2 + memory | 0.10 | 0.02 | 100,000 steps | 400,000 steps | [`fault_aware_v2_memory.yaml`](configs/faults/fault_aware_v2_memory.yaml), inherits v2 |
+
+Training from scratch starts with high exploration because the initial network has no
+useful landing policy: varied actions provide experience for the replay buffer. Exploration
+then decreases as the network learns. Fine-tuning starts from the trained baseline and uses
+less exploration to collect mostly competent flights while still trying alternatives under
+faults. Its step counter and epsilon schedule start afresh.
+
+All five configurations use `learning_starts: 10000`. This delays gradient updates, but
+epsilon already decays from step zero; it does not impose a separate fully random warm-up.
+Evaluation calls `act(..., explore=False)`, so it always uses greedy action selection,
+independent of the saved training epsilon. Fixed seeds make policy comparisons reproducible.
+
+**Epsilon decay and fault severity are separate schedules.** Epsilon controls action
+randomness. v2's severity curriculum changes the faults encountered: the maximum severity
+increases from 0.2 to each fault type's cap over the first half of training (200,000 steps),
+applied at episode resets. Its epsilon decay ends at 100,000 steps. Changing fault difficulty
+does not change epsilon or the reward function.
+
+![Exploration schedules from the original configurations](results/figures/exploration_schedule.png)
+
+The independent [`plot_exploration_schedule.py`](scripts/plot_exploration_schedule.py)
+loads the actual configurations and schedule implementation. History and memory curves
+coincide with their respective parent schedules. To regenerate without overwriting the
+submitted figure, use a fresh output path:
+
+```bash
+python scripts/plot_exploration_schedule.py --output results/figures/exploration_schedule_reproduced.png
+```
 
 ## Fault injection
 
@@ -529,6 +663,87 @@ strong noise) cannot be survived by any controller here.
 4. v2-memory: no improvement; the promoted model is the baseline.
 5. Sensor filter: helps the heuristic under noise (8% → 76% at σ = 0.125), not the networks.
 
+## Training Progress Videos
+
+These clips document a **new, independent demonstration run**, not the runs used for the
+experimental results above. The local files contained only promoted models from different
+runs and training strategies, with no matching early/middle/final checkpoint series.
+The original [`Trainer`](src/lander/training/trainer.py) and
+[`DQNAgent`](src/lander/agents/dqn.py) are reused with
+[`configs/ablation/dqn.yaml`](configs/ablation/dqn.yaml): the same 8-256-256-4 network,
+hyperparameters, 500,000-step budget and unmodified Gymnasium reward. Only the output root
+is redirected; the original default training seed **0** is retained. The isolated run,
+logs and exact-step checkpoints are under `results/media/training/run/`.
+
+**Fixed recording rule:** one complete, clean `LunarLander-v3` episode from each exact
+10,000-, 250,000- and 500,000-step checkpoint, always with evaluation seed **1,000,000**
+and greedy action selection (`explore=False`). This fixes the terrain and initial push;
+the script also checks that the initial observations match. The final clip uses the
+500,000-step snapshot, rather than choosing `best.pt`. There are no retries or episode
+selection based on return or outcome. These individual episodes illustrate behavior and
+are not replacements for the multi-seed experimental metrics.
+
+| Stage / MP4 download | Training steps | Episode return | Actual outcome | Episode steps | Video duration | File size |
+|---|---:|---:|---|---:|---:|---:|
+| [Early](results/media/training/early.mp4) | 10,000 | -500.428 | Crashed | 80 | 10.00 s | 45,525 bytes |
+| [Middle](results/media/training/middle.mp4) | 250,000 | 56.506 | Crashed | 123 | 10.00 s | 63,974 bytes |
+| [Final](results/media/training/final.mp4) | 500,000 | 299.175 | Landed | 223 | 10.00 s | 79,181 bytes |
+
+The measured outcomes above come directly from
+[`training_media_log.json`](results/media/training/training_media_log.json), which includes
+the training/evaluation seeds, exact returns, outcomes, checkpoint paths and hashes, initial
+observations, encoding settings and final-frame hold durations. The
+[`demonstration run manifest`](results/media/training/demonstration_run.json) records the
+resolved configuration, dependency versions and original source hashes. No checkpoint-step
+adjustments were needed, and all three MP4s are below 10 MB and pass full H.264 decode checks.
+
+The overlay shows the stage, training steps, running return and, at episode end, the actual
+return and outcome from the existing metrics wrapper. Landing and success (return at least
+200) remain distinct. MP4s use H.264, `yuv420p`, 640 × 512 at 25 fps, sampling every second
+frame of the 50 Hz simulation for real-time playback. The entire episode is included. Its
+final frame is held for at least one second, or longer to bring a short episode to 10 seconds;
+this is a labelled terminal result, not additional flight. A full time-limit episode can
+slightly exceed the preferred 20 seconds because the terminal result is kept visible.
+
+### Reproducing the training recordings
+
+After the existing [installation steps](#installation), check rendering and the encoder,
+then use a **fresh** output directory:
+
+```bash
+python scripts/record_training_progress.py --check-only
+python scripts/record_training_progress.py --out-dir results/media/training_reproduced
+```
+
+The independent [`record_training_progress.py`](scripts/record_training_progress.py)
+adds checkpoint snapshots at the existing evaluation boundaries; it does not change the
+trainer's operations or settings. It refuses an existing output directory by default.
+For an interrupted run created by this script, use `--resume` with that same output path;
+`--record-only` records saved checkpoints without training. Completed videos are never
+overwritten.
+
+### GitHub inline video upload: manual step
+
+Repository-relative MP4 links provide downloads; they do not create GitHub's attachment
+video players. **Upload all three files, `early.mp4`, `middle.mp4` and `final.mp4`, manually.**
+In the README editor on **github.com**, drag each file from `results/media/training/` into
+its corresponding slot below. Wait for GitHub to insert the uploaded attachment URL and
+leave that URL on its own line under the stage label, replacing the comment. Keep the
+download links and measured results. No GitHub attachment URLs have been invented, and
+no remote README edit, commit or push has been made here.
+
+**Early training — 10,000 steps**
+
+<!-- Drag results/media/training/early.mp4 here in the github.com README editor. -->
+
+**Middle training — 250,000 steps**
+
+<!-- Drag results/media/training/middle.mp4 here in the github.com README editor. -->
+
+**Final training — 500,000 steps**
+
+<!-- Drag results/media/training/final.mp4 here in the github.com README editor. -->
+
 ## Interactive demo
 
 **[egeakici.github.io/resilient-lunar-lander](https://egeakici.github.io/resilient-lunar-lander/)**
@@ -825,5 +1040,3 @@ GIFs and the website export).
 Released under the [MIT License](LICENSE). The environment is Gymnasium's `LunarLander-v3`
 (Farama Foundation, MIT); the website uses planck.js (MIT, see
 [`docs/vendor/`](docs/vendor/)).
-
-Made by [Your Name] for [Course Name].
