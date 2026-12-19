@@ -1,0 +1,71 @@
+experiment: ablation
+variant: dqn
+seed: 0
+device: cpu
+run_root: C:\Users\aligo\Desktop\resilient-lunar-lander-main\results\media\training\run
+env:
+  id: LunarLander-v3
+  max_episode_steps: null
+  obs_stack: 1
+  action_history: false
+  filter_alpha: null
+  faults:
+    type: none
+    severity: 1.0
+    onset_min: 0
+    onset_max: 150
+    side: random
+    max_sigma: 0.5
+    max_delay: 10
+    max_sputter: 0.8
+    p_none: 0.3
+    random_types:
+    - side_engine
+    - main_sputter
+    - sensor_noise
+    - sensor_delay
+    severity_min: 0.25
+    severity_max: 1.0
+    severity_caps: {}
+    curriculum_start: null
+    curriculum_fraction: 0.5
+agent:
+  double: false
+  dueling: false
+  hidden_sizes:
+  - 256
+  - 256
+  learning_rate: 0.00063
+  gamma: 0.99
+  buffer_size: 100000
+  batch_size: 128
+  learning_starts: 10000
+  train_freq: 4
+  gradient_steps: 1
+  target_update_interval: 1000
+  tau: 1.0
+  max_grad_norm: 10.0
+  eps_initial: 1.0
+  eps_final: 0.05
+  exploration_fraction: 0.12
+  input_lr_scale: 1.0
+train:
+  total_steps: 500000
+  eval_every: 10000
+  eval_episodes: 10
+  eval_seed: 1000000
+  final_eval_episodes: 100
+  progress_bar: true
+  torch_threads: 1
+  init_from: null
+  selection: return
+  validation:
+    seed_base: 4000000
+    clean_episodes: 50
+    episodes_per_cell: 30
+    cells: []
+    min_clean_success: 0.95
+    onset_min: 0
+    onset_max: 150
+logging:
+  tensorboard: false

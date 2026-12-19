@@ -1,0 +1,20 @@
+{
+  "experiment": "ablation",
+  "variant": "dqn",
+  "seed": 0,
+  "checkpoint": "best.pt",
+  "total_steps": 500000,
+  "wall_time_sec": 303.7,
+  "best_periodic_eval": 280.8427549468194,
+  "steps_to_200": 160000,
+  "solved": true,
+  "final_episodes": 100,
+  "final_mean_return": 244.8638156427813,
+  "final_std_return": 55.78134842528541,
+  "final_success_rate": 0.87,
+  "final_landed_rate": 0.87,
+  "final_crashed_rate": 0.05,
+  "final_mean_length": 331.42,
+  "final_mean_main_engine_frames": 125.55,
+  "final_mean_side_engine_frames": 74.55
+}
